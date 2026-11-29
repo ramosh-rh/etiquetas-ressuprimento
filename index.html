@@ -10,6 +10,7 @@
   <!-- Bibliotecas para Geração de PDF e Códigos de Barras (Zebra) -->
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
   <style>
     body { background-color: #f3f4f6; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
@@ -553,6 +554,9 @@
         <input type="text" id="modal-atend-busca" placeholder="Filtrar por código, descrição, endereço ou romaneio..." class="border rounded-lg px-3 py-1.5 text-xs w-full sm:w-80 focus:outline-none focus:ring-2 focus:ring-blue-500">
         <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
           <span id="modal-atend-contagem" class="text-xs text-gray-500 font-medium">0 registros</span>
+          <button id="btn-exportar-modal-atend-pdf" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3.5 py-1.5 rounded shadow flex items-center gap-1.5">
+            <i class="fas fa-file-pdf"></i> Exportar PDF
+          </button>
           <button id="btn-exportar-modal-atend" class="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-3.5 py-1.5 rounded shadow flex items-center gap-1.5">
             <i class="fas fa-file-excel"></i> Exportar Visão (.xlsx)
           </button>
@@ -663,11 +667,14 @@
     <div class="bg-white rounded-lg shadow-xl w-full max-w-5xl flex flex-col max-h-[90vh]">
       <div class="px-6 py-4 border-b flex justify-between items-center bg-gray-50 rounded-t-lg">
         <h3 class="text-lg font-bold text-gray-800" id="modal-wms-title">Detalhes</h3>
-        <div class="flex gap-3">
+        <div class="flex gap-2">
+          <button id="btn-wms-export-pdf" class="bg-red-600 hover:bg-red-700 text-white px-4 py-1.5 rounded text-sm font-semibold shadow flex items-center gap-2">
+            <i class="fas fa-file-pdf"></i> Exportar PDF
+          </button>
           <button id="btn-wms-export" class="bg-green-600 hover:bg-green-700 text-white px-4 py-1.5 rounded text-sm font-semibold shadow flex items-center gap-2">
             <i class="fas fa-file-excel"></i> Exportar Excel
           </button>
-          <button onclick="closeWmsModal()" class="text-gray-500 hover:text-gray-800">
+          <button onclick="closeWmsModal()" class="text-gray-500 hover:text-gray-800 ml-1">
             <i class="fas fa-times text-xl"></i>
           </button>
         </div>
@@ -1526,6 +1533,95 @@
       const wb = window.XLSX.utils.book_new();
       window.XLSX.utils.book_append_sheet(wb, ws, "Pendencias");
       window.XLSX.writeFile(wb, filename);
+    });
+
+    document.getElementById('btn-wms-export-pdf').addEventListener('click', () => {
+      if (!currentModalType) return;
+      const tituloModal = document.getElementById('modal-wms-title').textContent || 'Pendências WMS';
+      let head = [];
+      let body = [];
+      let filename = `Pendencias_${currentModalType}.pdf`;
+      let totalUnidades = 0;
+
+      if (currentModalType === 'somente_origem') {
+        head = [['Romaneio', 'Produto', 'Descrição', 'Endereço Origem', 'Qtd Pendente']];
+        body = produtosSomenteOrigem.map(item => {
+          totalUnidades += Number(item.qtd) || 0;
+          return [String(item.romaneio), String(item.produto), String(item.descricao), String(item.origem), String(item.qtd)];
+        });
+      } else if (currentModalType === 'picking_reserva') {
+        head = [['Romaneio', 'Produto', 'Descrição', 'Endereço Origem', 'Qtd Pendente']];
+        body = produtosPickingRes.map(item => {
+          totalUnidades += Number(item.qtd) || 0;
+          return [String(item.romaneio), String(item.produto), String(item.descricao), String(item.origem), String(item.qtd)];
+        });
+      } else if (currentModalType === 'outros') {
+        head = [['Romaneio', 'Produto', 'Descrição', 'End. Origem', 'Qtd Pend.', 'Opções na Reserva']];
+        body = produtosOutrosEnds.map(item => {
+          totalUnidades += Number(item.qtd) || 0;
+          const opcoesStr = item.altEnds.map(a => `${a.endereco} (${a.qtd} un)`).join(' | ');
+          return [String(item.romaneio), String(item.produto), String(item.descricao), String(item.origem), String(item.qtd), opcoesStr];
+        });
+      } else if (currentModalType === 'negativo') {
+        head = [['Romaneio', 'Produto', 'Descrição', 'End. Origem', 'Qtd Pend.', 'Saldos Negativos (Picking)']];
+        body = produtosSaldoNegativo.map(item => {
+          totalUnidades += Number(item.qtd) || 0;
+          const negStr = item.locaisNegativos.map(l => `${l.endereco} (${l.qtd})`).join(' | ');
+          return [String(item.romaneio), String(item.produto), String(item.descricao), String(item.origem), String(item.qtd), negStr];
+        });
+      }
+
+      if (body.length === 0) return showGlobalAlert("Não há dados para exportar em PDF.", "erro");
+
+      const { jsPDF } = window.jspdf;
+      const isLandscape = (currentModalType === 'outros' || currentModalType === 'negativo');
+      const doc = new jsPDF({ orientation: isLandscape ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
+      const dataHora = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+      const pageWidth = doc.internal.pageSize.getWidth();
+      doc.setFillColor(30, 58, 138);
+      doc.rect(10, 10, pageWidth - 20, 14, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text(`WMS RESSUPRIMENTO - ${tituloModal.toUpperCase()}`, 14, 17);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.text(`Emissão: ${dataHora}   |   Itens: ${body.length}   |   Total Pendente: ${totalUnidades.toLocaleString('pt-BR')} un.`, 14, 22);
+
+      doc.autoTable({
+        head: head,
+        body: body,
+        startY: 27,
+        margin: { left: 10, right: 10, bottom: 14 },
+        styles: { fontSize: 8, cellPadding: 2, overflow: 'linebreak', textColor: [31, 41, 55] },
+        headStyles: { fillColor: [29, 78, 216], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8 },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: isLandscape ? {
+          0: { cellWidth: 22 },
+          1: { cellWidth: 20, fontStyle: 'bold' },
+          2: { cellWidth: 75 },
+          3: { cellWidth: 32 },
+          4: { cellWidth: 22, halign: 'right', fontStyle: 'bold' },
+          5: { cellWidth: 'auto' }
+        } : {
+          0: { cellWidth: 24 },
+          1: { cellWidth: 22, fontStyle: 'bold' },
+          2: { cellWidth: 'auto' },
+          3: { cellWidth: 34 },
+          4: { cellWidth: 24, halign: 'right', fontStyle: 'bold' }
+        },
+        didDrawPage: (data) => {
+          const pageCount = doc.internal.getNumberOfPages();
+          doc.setFontSize(7.5);
+          doc.setTextColor(120, 120, 120);
+          doc.text(`Página ${data.pageNumber} de ${pageCount}`, pageWidth - 10, doc.internal.pageSize.getHeight() - 6, { align: 'right' });
+        }
+      });
+
+      doc.save(filename);
+      showGlobalAlert(`PDF "${filename}" gerado com sucesso!`, "sucesso");
     });
 
     // =========================================================================
@@ -3036,6 +3132,75 @@
       const wb = window.XLSX.utils.book_new();
       window.XLSX.utils.book_append_sheet(wb, ws, "Detalhamento");
       window.XLSX.writeFile(wb, `Detalhe_${modalDetalheState.escopo}_${modalDetalheState.setor}.xlsx`);
+    });
+
+    document.getElementById('btn-exportar-modal-atend-pdf').addEventListener('click', () => {
+      if (modalDetalheState.registrosFiltrados.length === 0) return showGlobalAlert("Não há dados para exportar em PDF.", "erro");
+
+      const titulo = document.getElementById('modal-atend-titulo').textContent || 'Detalhamento';
+      const escopoTxt = modalDetalheState.escopo === 'RESERVA' ? 'PICKING RESERVA' : 'ATENDIMENTO GERAL';
+      const dataHora = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+
+      doc.setFillColor(30, 58, 138);
+      doc.rect(10, 10, pageWidth - 20, 14, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.text(`WMS ${escopoTxt} - ${titulo.toUpperCase()}`, 14, 17);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.text(`Emissão: ${dataHora}   |   Registros: ${modalDetalheState.registrosFiltrados.length}`, 14, 22);
+
+      const head = [['Produto', 'Descrição', 'End. Origem', 'Picking Sep.', 'Setor', 'Origem', 'Total', 'Atend.', 'Pend.', '% Atend.']];
+      const body = modalDetalheState.registrosFiltrados.map(r => [
+        String(r.produto),
+        String(r.descricao),
+        String(r.enderecoOrigem),
+        String(r.enderecoPicking),
+        String(r.setor),
+        r.isPickingReserva ? 'Picking Res.' : 'Geral',
+        String(r.qtdSolicitada),
+        String(r.qtdAtendida),
+        String(r.qtdPendente),
+        `${r.percAtendimento.toFixed(1).replace('.', ',')}%`
+      ]);
+
+      doc.autoTable({
+        head: head,
+        body: body,
+        startY: 27,
+        margin: { left: 10, right: 10, bottom: 14 },
+        styles: { fontSize: 7.5, cellPadding: 1.8, overflow: 'linebreak', textColor: [31, 41, 55] },
+        headStyles: { fillColor: [29, 78, 216], textColor: [255, 255, 255], fontStyle: 'bold' },
+        alternateRowStyles: { fillColor: [248, 250, 252] },
+        columnStyles: {
+          0: { cellWidth: 18, fontStyle: 'bold' },
+          1: { cellWidth: 'auto' },
+          2: { cellWidth: 28 },
+          3: { cellWidth: 28, fontStyle: 'bold' },
+          4: { cellWidth: 32 },
+          5: { cellWidth: 22 },
+          6: { cellWidth: 16, halign: 'right' },
+          7: { cellWidth: 16, halign: 'right' },
+          8: { cellWidth: 16, halign: 'right', fontStyle: 'bold' },
+          9: { cellWidth: 18, halign: 'right' }
+        },
+        didDrawPage: (data) => {
+          const pageCount = doc.internal.getNumberOfPages();
+          doc.setFontSize(7.5);
+          doc.setTextColor(120, 120, 120);
+          doc.text(`Página ${data.pageNumber} de ${pageCount}`, pageWidth - 10, doc.internal.pageSize.getHeight() - 6, { align: 'right' });
+        }
+      });
+
+      const safeSetor = String(modalDetalheState.setor).replace(/[^a-zA-Z0-9_-]/g, '_');
+      doc.save(`Detalhe_${modalDetalheState.escopo}_${safeSetor}.pdf`);
+      showGlobalAlert("PDF de detalhamento gerado com sucesso!", "sucesso");
     });
 
     document.getElementById('btn-exportar-atendimento-excel').addEventListener('click', () => {
