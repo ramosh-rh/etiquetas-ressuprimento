@@ -1,897 +1,895 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WMS Ressuprimento — Drogaria Venancio</title>
-  <script src="[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)"></script>
-  <link rel="stylesheet" href="[https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css](https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css)" />
-  <script src="[https://cdn.jsdelivr.net/npm/chart.js](https://cdn.jsdelivr.net/npm/chart.js)"></script>
-  <script src="[https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js](https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js)"></script>
-  <script src="[https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js](https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js)"></script>
-  <script src="[https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js](https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js)"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WMS Integrado - Mapa de Atendimento & Etiquetas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- Bibliotecas para Geração de PDF e Códigos de Barras (Zebra) -->
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
   <style>
-    .tab-active {
-      border-bottom: 3px solid #dc2626;
-      color: #1e3a8a;
-      font-weight: 800;
-      background-color: #eff6ff;
-    }
-    .tab-inactive {
-      color: #6b7280;
-      font-weight: 600;
-    }
-    .tab-inactive:hover {
-      color: #1e3a8a;
-      background-color: #f8fafc;
-    }
-    #modal-wms-backdrop {
-      display: none;
-    }
-    #modal-wms-backdrop.active {
-      display: flex;
-    }
+    body { background-color: #f3f4f6; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    .modal-wms { display: none; background-color: rgba(0, 0, 0, 0.5); }
+    .modal-wms.active { display: flex; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f1f1; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
   </style>
 </head>
-<body class="bg-gray-100 text-gray-800 font-sans min-h-screen flex flex-col">
+<body class="text-gray-800 min-h-screen flex flex-col">
 
-  <!-- CABEÇALHO CORPORATIVO DROGARIA VENANCIO -->
-  <header class="bg-blue-950 text-white shadow-md border-b-4 border-red-600">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
+  <!-- Cabeçalho Unificado -->
+  <header class="bg-blue-900 text-white shadow-md shrink-0">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col md:flex-row justify-between items-center gap-3">
       <div class="flex items-center gap-3">
-        <div class="bg-red-600 text-white font-black px-3 py-1.5 rounded text-lg tracking-wider shadow">
-          VENANCIO
-        </div>
+        <i class="fas fa-warehouse fa-2x text-blue-300"></i>
         <div>
-          <h1 class="text-lg font-extrabold tracking-tight leading-tight">Painel Operacional WMS • Ressuprimento</h1>
-          <p class="text-xs text-blue-200">Status de Separação, Atendimento por Setor e Emissão de Etiquetas</p>
+          <h1 class="text-xl font-bold tracking-tight">WMS | Central de Ressuprimento</h1>
+          <p class="text-xs text-blue-200">Gestão de Atendimento, Pendências e Geração de Etiquetas</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-2">
-        <button id="btn-abrir-relatorio" class="bg-blue-800 hover:bg-blue-700 text-white text-xs font-bold px-3 py-2 rounded shadow transition flex items-center gap-1.5">
-          <i class="fas fa-history"></i> Histórico Firebase
+      <!-- Navegação por Abas -->
+      <nav class="flex flex-wrap bg-blue-950 p-1 rounded-lg border border-blue-700 gap-1">
+        <button id="tab-btn-mapa" onclick="switchTab('mapa')" class="px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 bg-blue-600 text-white shadow">
+          <i class="fas fa-chart-pie"></i> Mapa de Atendimento
         </button>
-      </div>
+        <button id="tab-btn-atendimento" onclick="switchTab('atendimento')" class="px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-blue-200 hover:text-white">
+          <i class="fas fa-bullseye"></i> Atendimento
+        </button>
+        <button id="tab-btn-etiquetas" onclick="switchTab('etiquetas')" class="px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-blue-200 hover:text-white">
+          <i class="fas fa-tags"></i> Gerador de Etiquetas
+        </button>
+      </nav>
     </div>
   </header>
 
-  <!-- ALERTA GLOBAL -->
-  <div id="global-alert" class="hidden max-w-7xl mx-auto w-full mt-3 px-4 py-2.5 rounded-lg text-sm font-bold flex justify-between items-center shadow-sm"></div>
-
-  <!-- PAINEL DE IMPORTAÇÃO UNIFICADA DE PLANILHAS -->
-  <section class="max-w-7xl mx-auto w-full px-4 pt-4">
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-      <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-        <h2 class="text-xs font-black uppercase tracking-wider text-blue-950 flex items-center gap-2">
-          <i class="fas fa-file-excel text-green-600 text-sm"></i> Base de Dados Operacional (Importação Única)
-        </h2>
-        <div class="flex items-center gap-2">
-          <span id="global-status" class="text-xs font-medium text-gray-500 mr-1">Aguardando planilhas...</span>
-          <button id="btn-limpar-cache" type="button" class="hidden text-xs font-bold text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 px-2.5 py-1.5 rounded transition">
-            <i class="fas fa-trash-alt mr-1"></i> Limpar Memória
-          </button>
-          <button id="btn-processar-tudo" type="button" class="bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold px-4 py-2 rounded-lg shadow transition flex items-center gap-1.5">
-            <i class="fas fa-sync-alt"></i> Processar Planilhas
-          </button>
-        </div>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <!-- Planilha 1: Ressuprimento -->
-        <div class="border border-gray-200 rounded-lg p-2.5 bg-gray-50">
-          <div class="flex justify-between items-center mb-1">
-            <label class="text-xs font-bold text-gray-700">1. Mapa de Ressuprimento *</label>
+  <!-- Barra Unificada de Importação de Planilhas (Com Memória Persistente) -->
+  <section class="bg-white border-b shadow-sm shrink-0">
+    <div class="max-w-7xl mx-auto px-4 py-4">
+      <div class="flex flex-col lg:flex-row items-center justify-between gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 w-full lg:w-auto flex-1">
+          <!-- Ressuprimento -->
+          <div class="flex items-center gap-2.5 border rounded-lg px-3 py-2 bg-gray-50">
+            <i class="fas fa-file-excel text-green-600 text-lg"></i>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between">
+                <label class="block text-[11px] font-bold text-gray-700 uppercase">1. Ressuprimento</label>
+                <span id="saved-info-ressup" class="text-[10px] text-gray-400 truncate max-w-[110px]"></span>
+              </div>
+              <input type="file" id="global-file-ressup" accept=".xlsx, .xls, .csv" class="block w-full text-xs text-gray-500 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-[11px] file:font-semibold file:bg-blue-100 file:text-blue-700 hover:file:bg-blue-200 cursor-pointer mt-0.5">
+            </div>
             <span id="badge-ressup" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-gray-200 text-gray-600 shrink-0">Pendente</span>
           </div>
-          <input id="global-file-ressup" type="file" accept=".xlsx,.xls,.csv" class="text-xs w-full text-gray-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-bold file:bg-blue-100 file:text-blue-800 hover:file:bg-blue-200 cursor-pointer" />
-          <p id="saved-info-ressup" class="text-[10px] text-gray-400 mt-1 truncate"></p>
-        </div>
 
-        <!-- Planilha 2: Saldo de Estoque -->
-        <div class="border border-gray-200 rounded-lg p-2.5 bg-gray-50">
-          <div class="flex justify-between items-center mb-1">
-            <label class="text-xs font-bold text-gray-700">2. Saldo de Estoque *</label>
+          <!-- Saldo de Estoque -->
+          <div class="flex items-center gap-2.5 border rounded-lg px-3 py-2 bg-gray-50">
+            <i class="fas fa-boxes text-blue-600 text-lg"></i>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between">
+                <label class="block text-[11px] font-bold text-gray-700 uppercase">2. Saldo de Estoque</label>
+                <span id="saved-info-saldo" class="text-[10px] text-gray-400 truncate max-w-[110px]"></span>
+              </div>
+              <input type="file" id="global-file-saldo" accept=".xlsx, .xls, .csv" class="block w-full text-xs text-gray-500 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-[11px] file:font-semibold file:bg-blue-100 file:text-blue-700 hover:file:bg-blue-200 cursor-pointer mt-0.5">
+            </div>
             <span id="badge-saldo" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-gray-200 text-gray-600 shrink-0">Pendente</span>
           </div>
-          <input id="global-file-saldo" type="file" accept=".xlsx,.xls,.csv" class="text-xs w-full text-gray-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-bold file:bg-blue-100 file:text-blue-800 hover:file:bg-blue-200 cursor-pointer" />
-          <p id="saved-info-saldo" class="text-[10px] text-gray-400 mt-1 truncate"></p>
-        </div>
 
-        <!-- Planilha 3: Estoque Atual (Opcional) -->
-        <div class="border border-gray-200 rounded-lg p-2.5 bg-gray-50">
-          <div class="flex justify-between items-center mb-1">
-            <label class="text-xs font-bold text-gray-700">3. Estoque Atual (Picking)</label>
+          <!-- Estoque Atual (Fallback de Picking) -->
+          <div class="flex items-center gap-2.5 border rounded-lg px-3 py-2 bg-gray-50">
+            <i class="fas fa-layer-group text-indigo-600 text-lg"></i>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between">
+                <label class="block text-[11px] font-bold text-gray-700 uppercase" title="Usado para localizar o Picking de Separação quando o produto não constar no Saldo de Estoque">3. Estoque Atual (Picking)</label>
+                <span id="saved-info-estoque-atual" class="text-[10px] text-gray-400 truncate max-w-[110px]"></span>
+              </div>
+              <input type="file" id="global-file-estoque-atual" accept=".xlsx, .xls, .csv" class="block w-full text-xs text-gray-500 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-[11px] file:font-semibold file:bg-indigo-100 file:text-indigo-700 hover:file:bg-indigo-200 cursor-pointer mt-0.5">
+            </div>
             <span id="badge-estoque-atual" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-gray-200 text-gray-600 shrink-0">Opcional</span>
           </div>
-          <input id="global-file-estoque-atual" type="file" accept=".xlsx,.xls,.csv" class="text-xs w-full text-gray-600 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-bold file:bg-indigo-100 file:text-indigo-800 hover:file:bg-indigo-200 cursor-pointer" />
-          <p id="saved-info-estoque-atual" class="text-[10px] text-gray-400 mt-1 truncate"></p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
+          <span id="global-status" class="text-xs font-medium text-gray-500 mr-1">Carregue as planilhas para iniciar</span>
+          <button id="btn-limpar-cache" title="Apagar memória salva no navegador" class="hidden bg-gray-200 hover:bg-red-100 text-gray-700 hover:text-red-700 font-bold py-2.5 px-3 rounded-lg transition text-xs flex items-center gap-1 shrink-0">
+            <i class="fas fa-eraser"></i> Limpar Memória
+          </button>
+          <button id="btn-processar-tudo" class="bg-blue-700 hover:bg-blue-800 text-white font-bold py-2.5 px-5 rounded-lg transition shadow flex items-center gap-2 shrink-0">
+            <i class="fas fa-sync-alt"></i> Processar Base
+          </button>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- NAVEGAÇÃO POR ABAS -->
-  <nav class="max-w-7xl mx-auto w-full px-4 mt-4">
-    <div class="bg-white rounded-t-xl shadow-sm border-b border-gray-200 flex overflow-x-auto">
-      <button id="tab-btn-mapa" onclick="switchTab('mapa')" class="tab-active px-5 py-3 text-sm flex items-center gap-2 transition whitespace-nowrap">
-        <i class="fas fa-tasks"></i> Status de Separação
-      </button>
-      <button id="tab-btn-atendimento" onclick="switchTab('atendimento')" class="tab-inactive px-5 py-3 text-sm flex items-center gap-2 transition whitespace-nowrap">
-        <i class="fas fa-chart-pie"></i> Atendimento & Picking
-      </button>
-      <button id="tab-btn-etiquetas" onclick="switchTab('etiquetas')" class="tab-inactive px-5 py-3 text-sm flex items-center gap-2 transition whitespace-nowrap">
-        <i class="fas fa-barcode"></i> Etiquetas & Bipagem Zebra
-      </button>
+  <!-- Alerta Flutuante Global -->
+  <div id="global-alert" class="max-w-7xl mx-auto w-full px-4 mt-4 hidden">
+    <div id="global-alert-box" class="p-3 rounded-lg font-semibold text-sm shadow-sm flex justify-between items-center">
+      <span id="global-alert-text"></span>
+      <button onclick="document.getElementById('global-alert').classList.add('hidden')" class="font-bold ml-4">&times;</button>
     </div>
-  </nav>
+  </div>
 
-  <!-- CONTEÚDO PRINCIPAL -->
-  <main class="max-w-7xl mx-auto w-full px-4 pb-10 flex-1">
-
-    <!-- ===================================================================== -->
-    <!-- ABA 1: STATUS DE SEPARAÇÃO (MAPA DE PENDÊNCIAS)                       -->
-    <!-- ===================================================================== -->
-    <div id="view-mapa" class="bg-white rounded-b-xl shadow-sm p-5 border border-t-0 border-gray-200 space-y-6">
-      <!-- KPIs Gerais -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-        <div class="bg-gray-50 border border-gray-200 rounded-lg p-3 text-center">
-          <span class="text-[10px] font-bold uppercase text-gray-400 block">Mapas</span>
-          <span id="val-mapas" class="text-xl font-black text-blue-950">0</span>
-        </div>
-        <div class="bg-gray-50 border border-gray-200 rounded-lg p-3 text-center">
-          <span class="text-[10px] font-bold uppercase text-gray-400 block">Acessos</span>
-          <span id="val-acessos" class="text-xl font-black text-blue-950">0</span>
-        </div>
-        <div class="bg-gray-50 border border-gray-200 rounded-lg p-3 text-center">
-          <span class="text-[10px] font-bold uppercase text-gray-400 block">Volumes</span>
-          <span id="val-volumes" class="text-xl font-black text-blue-950">0</span>
-        </div>
-        <div class="bg-gray-50 border border-gray-200 rounded-lg p-3 text-center">
-          <span class="text-[10px] font-bold uppercase text-gray-400 block">Caixas</span>
-          <span id="val-caixas" class="text-xl font-black text-blue-950">0</span>
-        </div>
-        <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 text-center">
-          <span class="text-[10px] font-bold uppercase text-blue-700 block">Un. Pedidas</span>
-          <span id="val-pedido" class="text-xl font-black text-blue-900">0</span>
-        </div>
-        <div class="bg-green-50 border border-green-200 rounded-lg p-3 text-center">
-          <span class="text-[10px] font-bold uppercase text-green-700 block">Un. Atendidas</span>
-          <span id="val-atendido" class="text-xl font-black text-green-700">0</span>
-        </div>
-        <div class="bg-red-50 border border-red-200 rounded-lg p-3 text-center">
-          <span class="text-[10px] font-bold uppercase text-red-700 block">Un. Pendentes</span>
-          <span id="val-pendente-global" class="text-xl font-black text-red-700">0</span>
-        </div>
+  <!-- ===================================================================== -->
+  <!-- ABA 1: MAPA DE ATENDIMENTO DE RESSUPRIMENTO                           -->
+  <!-- ===================================================================== -->
+  <main id="view-mapa" class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6">
+    
+    <!-- Bloco 0: Resumo do Mapa -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="bg-white rounded-lg shadow p-4 border-l-4 border-indigo-500 flex items-center justify-between">
+        <div><p class="text-xs text-gray-500 font-bold uppercase">Total Mapas</p><p class="text-2xl font-bold text-indigo-700" id="val-mapas">0</p></div>
+        <i class="fas fa-map text-indigo-200 text-3xl"></i>
       </div>
-
-      <!-- Cards Clicáveis de Diagnóstico de Unidades Pendentes -->
-      <div>
-        <h3 class="text-xs font-black uppercase tracking-wider text-gray-500 mb-3">
-          Diagnóstico de Unidades Pendentes (Clique nos cards para detalhar e exportar Excel ou PDF)
-        </h3>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <!-- Card 1 -->
-          <div onclick="openWmsModal('somente_origem')" class="bg-white border-l-4 border-gray-500 border border-gray-200 rounded-xl p-4 shadow-sm hover:shadow-md hover:bg-gray-50 cursor-pointer transition">
-            <div class="flex justify-between items-start">
-              <span class="text-xs font-bold text-gray-600 uppercase">Somente Origem</span>
-              <i class="fas fa-box text-gray-400"></i>
-            </div>
-            <p id="ind-origem" class="text-2xl font-black text-gray-800 mt-2">0</p>
-            <p class="text-[11px] text-gray-500 mt-1">Unidades sem saldo alternativo na reserva</p>
-          </div>
-
-          <!-- Card 2 -->
-          <div onclick="openWmsModal('outros')" class="bg-white border-l-4 border-blue-600 border border-gray-200 rounded-xl p-4 shadow-sm hover:shadow-md hover:bg-blue-50/40 cursor-pointer transition">
-            <div class="flex justify-between items-start">
-              <span class="text-xs font-bold text-blue-800 uppercase">Com Outros Endereços</span>
-              <i class="fas fa-exchange-alt text-blue-600"></i>
-            </div>
-            <p id="ind-outros" class="text-2xl font-black text-blue-700 mt-2">0</p>
-            <p class="text-[11px] text-gray-500 mt-1">Possuem saldo disponível em outra reserva</p>
-          </div>
-
-          <!-- Card 3 -->
-          <div onclick="openWmsModal('picking_reserva')" class="bg-white border-l-4 border-amber-500 border border-gray-200 rounded-xl p-4 shadow-sm hover:shadow-md hover:bg-amber-50/40 cursor-pointer transition">
-            <div class="flex justify-between items-start">
-              <span class="text-xs font-bold text-amber-800 uppercase">Picking Reserva</span>
-              <i class="fas fa-layer-group text-amber-500"></i>
-            </div>
-            <p id="ind-picking-res" class="text-2xl font-black text-amber-600 mt-2">0</p>
-            <p class="text-[11px] text-gray-500 mt-1">Origem em endereços de Picking Reserva</p>
-          </div>
-
-          <!-- Card 4 -->
-          <div onclick="openWmsModal('negativo')" class="bg-white border-l-4 border-red-600 border border-gray-200 rounded-xl p-4 shadow-sm hover:shadow-md hover:bg-red-50/40 cursor-pointer transition">
-            <div class="flex justify-between items-start">
-              <span class="text-xs font-bold text-red-700 uppercase">Saldo Negativo Picking</span>
-              <i class="fas fa-exclamation-triangle text-red-600"></i>
-            </div>
-            <p id="ind-negativo" class="text-2xl font-black text-red-600 mt-2">0</p>
-            <p class="text-[11px] text-gray-500 mt-1">Ruptura/divergência de saldo no picking</p>
-          </div>
-        </div>
+      <div class="bg-white rounded-lg shadow p-4 border-l-4 border-purple-500 flex items-center justify-between">
+        <div><p class="text-xs text-gray-500 font-bold uppercase">Total Acessos (Itens)</p><p class="text-2xl font-bold text-purple-700" id="val-acessos">0</p></div>
+        <i class="fas fa-list-ol text-purple-200 text-3xl"></i>
       </div>
-
-      <!-- Gráficos -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-        <div class="bg-gray-50 border border-gray-200 rounded-xl p-4">
-          <h4 class="text-xs font-bold uppercase text-gray-600 mb-3 text-center">Distribuição das Pendências</h4>
-          <div class="h-56">
-            <canvas id="chartStatus"></canvas>
-          </div>
-        </div>
-        <div class="bg-gray-50 border border-gray-200 rounded-xl p-4">
-          <h4 class="text-xs font-bold uppercase text-gray-600 mb-3 text-center">Performance Geral de Atendimento</h4>
-          <div class="h-56">
-            <canvas id="chartPerformance"></canvas>
-          </div>
-        </div>
+      <div class="bg-white rounded-lg shadow p-4 border-l-4 border-pink-500 flex items-center justify-between">
+        <div><p class="text-xs text-gray-500 font-bold uppercase">Qtd Pedida (Volumes)</p><p class="text-2xl font-bold text-pink-700" id="val-volumes">0</p></div>
+        <i class="fas fa-box-open text-pink-200 text-3xl"></i>
+      </div>
+      <div class="bg-white rounded-lg shadow p-4 border-l-4 border-emerald-500 flex items-center justify-between">
+        <div><p class="text-xs text-gray-500 font-bold uppercase">Qtd Pedida (CX)</p><p class="text-2xl font-bold text-emerald-700" id="val-caixas">0</p></div>
+        <i class="fas fa-boxes text-emerald-200 text-3xl"></i>
       </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- ABA 2: ATENDIMENTO & PICKING POR SETOR                                -->
-    <!-- ===================================================================== -->
-    <div id="view-atendimento" class="hidden bg-white rounded-b-xl shadow-sm p-5 border border-t-0 border-gray-200 space-y-6">
-      <div class="flex flex-wrap justify-between items-center gap-3 border-b border-gray-200 pb-4">
-        <div>
-          <h2 class="text-base font-black text-blue-950">Atendimento por Setor (Cruzamento pelo Picking de Separação)</h2>
-          <p class="text-xs text-gray-500">Clique em qualquer card de setor ou indicador para abrir a listagem detalhada e exportar</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button onclick="abrirModalMapeamento()" class="bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold px-3 py-2 rounded-lg border border-gray-300 transition flex items-center gap-1.5">
-            <i class="fas fa-sliders-h text-blue-700"></i> Regras Prefixo (<span id="badge-regras-custom">0</span>)
-          </button>
-          <button id="btn-exportar-atendimento-excel" class="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow transition flex items-center gap-1.5">
-            <i class="fas fa-file-excel"></i> Exportar Consolidado Excel
-          </button>
-        </div>
+    <!-- Bloco 1: Métricas de Atendimento -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div class="bg-white rounded-lg shadow p-4 text-center border-t-4 border-blue-500">
+        <p class="text-xs text-gray-500 font-bold uppercase mb-1">Total Pedido (Un.)</p>
+        <p class="text-3xl font-bold text-blue-600" id="val-pedido">0</p>
       </div>
-
-      <!-- BLOCO 1: ATENDIMENTO GERAL -->
-      <div class="space-y-3">
-        <div class="flex flex-wrap justify-between items-center gap-2 bg-blue-50 border border-blue-200 rounded-lg px-4 py-2.5">
-          <div class="flex items-center gap-2">
-            <span class="bg-blue-800 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded">Bloco 1</span>
-            <h3 class="text-sm font-black text-blue-950">Atendimento Geral (Todo o Mapa)</h3>
-          </div>
-          <div class="flex flex-wrap items-center gap-4 text-xs">
-            <span>Solicitado: <b id="b1-qtd-solicitada" class="text-gray-900">0</b> <span id="b1-qtd-solicitada-sub" class="text-[10px] text-gray-500"></span></span>
-            <span>Atendido: <b id="b1-qtd-atendida" class="text-green-700">0</b></span>
-            <button onclick="abrirDetalheSetorAtendimento('GERAL', 'PENDENTES')" class="text-red-700 hover:underline font-bold">
-              Pendente: <span id="b1-qtd-pendente">0</span> <i class="fas fa-external-link-alt text-[10px]"></i>
-            </button>
-            <button onclick="abrirDetalheSetorAtendimento('GERAL', 'TODOS')" class="bg-blue-900 text-white font-black px-2.5 py-1 rounded">
-              <span id="b1-perc-total">0,00%</span>
-            </button>
-          </div>
-        </div>
-        <div id="b1-cards-setores" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"></div>
+      <div class="bg-white rounded-lg shadow p-4 text-center border-t-4 border-green-500">
+        <p class="text-xs text-gray-500 font-bold uppercase mb-1">Total Atendido (Un.)</p>
+        <p class="text-3xl font-bold text-green-600" id="val-atendido">0</p>
       </div>
-
-      <!-- BLOCO 2: PICKING RESERVA -->
-      <div class="space-y-3 pt-2">
-        <div class="bg-red-50 border border-red-200 rounded-lg p-3.5">
-          <div class="flex flex-wrap justify-between items-center gap-2">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="bg-red-600 text-white text-[10px] font-black uppercase px-2 py-0.5 rounded">Bloco 2</span>
-                <h3 class="text-sm font-black text-red-950">Atendimento Exclusivo — Picking Reserva</h3>
-              </div>
-              <p id="b2-consolidado-meta" class="text-[11px] text-red-800 mt-0.5">0 produtos | 0 endereços identificados</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-4 text-xs">
-              <span>Total: <b id="b2-total-solicitada">0</b></span>
-              <span>Atendida: <b id="b2-total-atendida" class="text-green-700">0</b></span>
-              <button onclick="abrirDetalheSetorAtendimento('RESERVA', 'PENDENTES')" class="text-red-700 hover:underline font-bold">
-                Pendente: <span id="b2-total-pendente">0</span> <i class="fas fa-external-link-alt text-[10px]"></i>
-              </button>
-              <button onclick="abrirDetalheSetorAtendimento('RESERVA', 'TODOS')" class="bg-red-600 text-white font-black px-2.5 py-1 rounded">
-                <span id="b2-perc-total">0,00%</span>
-              </button>
-            </div>
-          </div>
-          <div class="w-full bg-red-200 rounded-full h-2 mt-2.5 overflow-hidden">
-            <div id="b2-barra-progresso" class="bg-red-600 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
-          </div>
-        </div>
-        <div id="b2-cards-setores" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
-      </div>
-
-      <!-- Gráficos Comparativos Aba 2 -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-2">
-        <div class="bg-gray-50 border border-gray-200 rounded-xl p-4">
-          <h4 class="text-xs font-bold uppercase text-gray-600 mb-3 text-center">% Atendimento: Geral vs Picking Reserva</h4>
-          <div class="h-64">
-            <canvas id="chartAtendComparativoPerc"></canvas>
-          </div>
-        </div>
-        <div class="bg-gray-50 border border-gray-200 rounded-xl p-4">
-          <h4 class="text-xs font-bold uppercase text-gray-600 mb-3 text-center">Volume Picking Reserva (Atendida x Pendente)</h4>
-          <div class="h-64">
-            <canvas id="chartAtendReservaVol"></canvas>
-          </div>
-        </div>
+      <div class="bg-white rounded-lg shadow p-4 text-center border-t-4 border-orange-500">
+        <p class="text-xs text-gray-500 font-bold uppercase mb-1">Total Pendente (Un.)</p>
+        <p class="text-3xl font-bold text-orange-600" id="val-pendente-global">0</p>
       </div>
     </div>
 
-    <!-- ===================================================================== -->
-    <!-- ABA 3: ETIQUETAS & BIPAGEM ZEBRA                                      -->
-    <!-- ===================================================================== -->
-    <div id="view-etiquetas" class="hidden bg-white rounded-b-xl shadow-sm p-5 border border-t-0 border-gray-200 space-y-5">
-      <!-- Barra de Controle de Sessão / Operador -->
-      <div class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 flex flex-wrap justify-between items-center gap-3">
-        <div class="flex flex-wrap items-center gap-3">
-          <div>
-            <label class="block text-[10px] font-bold uppercase text-blue-900">Operador Atual</label>
-            <input id="input-operador-etiqueta" type="text" placeholder="NOME DO OPERADOR" class="mt-0.5 px-2.5 py-1.5 text-xs font-bold uppercase border border-blue-300 rounded bg-white text-blue-950 w-44" />
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold uppercase text-blue-900">Lote / Sessão Isolada</label>
-            <select id="select-lote-sessao" class="mt-0.5 px-2.5 py-1.5 text-xs font-mono font-bold border border-blue-300 rounded bg-white text-gray-800 max-w-xs"></select>
-          </div>
+    <!-- Bloco 2: Status de Separação (Pendências) -->
+    <h2 class="text-lg font-semibold text-gray-700 mb-3">Status de Separação (Unidades Pendentes — Clique nos cards para detalhar)</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div class="bg-white rounded-lg shadow p-5 border-l-4 border-gray-400 cursor-pointer hover:bg-gray-50 transition" onclick="openWmsModal('somente_origem')">
+        <div class="flex justify-between items-start mb-2">
+          <h3 class="text-sm font-semibold text-gray-600">Somente na Origem</h3>
+          <i class="fas fa-box text-gray-300"></i>
         </div>
-        <div class="flex items-center gap-2">
-          <button id="btn-novo-lote-sessao" type="button" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold px-3 py-2 rounded-lg shadow transition">
-            <i class="fas fa-plus mr-1"></i> Novo Lote
-          </button>
-          <button id="btn-excluir-lote-sessao" type="button" class="bg-red-100 hover:bg-red-200 text-red-700 text-xs font-bold px-3 py-2 rounded-lg transition">
-            <i class="fas fa-trash mr-1"></i> Encerrar Lote
-          </button>
-        </div>
+        <p class="text-3xl font-bold text-gray-700" id="ind-origem">0</p>
+        <p class="text-xs text-gray-400 mt-1">Unidades Pendentes</p>
       </div>
 
-      <!-- Entrada de Produto + Dashboard Resumo -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div class="lg:col-span-2 bg-gray-50 border border-gray-200 rounded-xl p-4 flex flex-col justify-between">
-          <div>
-            <h3 class="text-xs font-black uppercase text-gray-600 mb-3">Lançar Item para Etiqueta / Bipagem</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label class="block text-xs font-bold text-gray-700 mb-1">Código do Produto</label>
-                <input id="input-codigo" type="text" disabled placeholder="Ex: 12345" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-bold disabled:bg-gray-200" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-gray-700 mb-1">Qtd. (Opcional = Mapa)</label>
-                <input id="input-qtd" type="number" disabled placeholder="Automático" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm font-bold disabled:bg-gray-200" />
-              </div>
-              <div class="flex items-end">
-                <button id="btn-adicionar" type="button" disabled class="w-full bg-red-600 hover:bg-red-700 disabled:bg-gray-400 text-white font-bold py-2 px-4 rounded-lg text-sm shadow transition">
-                  <i class="fas fa-plus-circle mr-1"></i> Adicionar
-                </button>
-              </div>
-            </div>
-          </div>
-          <p class="text-[11px] text-gray-500 mt-3">
-            Sessão ativa: <span id="badge-lote-ativo-info" class="font-mono font-bold text-blue-900"></span>
-          </p>
+      <div class="bg-white rounded-lg shadow p-5 border-l-4 border-blue-500 cursor-pointer hover:bg-blue-50 transition" onclick="openWmsModal('outros')">
+        <div class="flex justify-between items-start mb-2">
+          <h3 class="text-sm font-semibold text-blue-600">Com Outros Endereços</h3>
+          <i class="fas fa-search-location text-blue-300"></i>
         </div>
-
-        <div class="bg-purple-50 border border-purple-200 rounded-xl p-4 flex flex-col justify-between">
-          <div class="grid grid-cols-2 gap-2 text-center mb-2">
-            <div class="bg-white rounded-lg p-2 border border-purple-100">
-              <span class="text-[10px] font-bold uppercase text-purple-600 block">Etiquetas</span>
-              <span id="dash-total-etiquetas" class="text-xl font-black text-purple-950">0</span>
-            </div>
-            <div class="bg-white rounded-lg p-2 border border-purple-100">
-              <span class="text-[10px] font-bold uppercase text-purple-600 block">Unidades</span>
-              <span id="dash-total-unidades" class="text-xl font-black text-purple-950">0</span>
-            </div>
-          </div>
-          <div>
-            <span class="text-[10px] font-bold uppercase text-purple-800 block mb-1">Resumo por Corredor:</span>
-            <ul id="dash-setores" class="text-xs space-y-0.5 max-h-20 overflow-y-auto">
-              <li class="text-purple-400 italic">Nenhum dado</li>
-            </ul>
-          </div>
-        </div>
+        <p class="text-3xl font-bold text-blue-600" id="ind-outros">0</p>
+        <p class="text-xs text-gray-400 mt-1">Unidades Pendentes</p>
       </div>
 
-      <!-- Ações da Tabela de Etiquetas -->
-      <div class="flex flex-wrap justify-between items-center gap-2 pt-2">
-        <span class="text-xs font-bold text-gray-600">Itens no Lote: <span id="tabela-lote-tag" class="font-mono text-blue-900"></span></span>
-        <div class="flex flex-wrap gap-2">
-          <button id="btn-limpar" type="button" disabled class="bg-gray-200 hover:bg-gray-300 disabled:opacity-50 text-gray-800 text-xs font-bold px-3 py-2 rounded-lg transition">
-            <i class="fas fa-eraser mr-1"></i> Limpar Lote
-          </button>
-          <button id="btn-somente-pdf" type="button" disabled class="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow transition">
-            <i class="fas fa-file-pdf mr-1"></i> Baixar PDF Bipagem (Zebra)
-          </button>
-          <button id="btn-exportar" type="button" disabled class="bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white text-xs font-bold px-4 py-2 rounded-lg shadow transition">
-            <i class="fas fa-download mr-1"></i> Exportar XLS + PDF + Salvar
-          </button>
+      <div class="bg-white rounded-lg shadow p-5 border-l-4 border-yellow-500 cursor-pointer hover:bg-yellow-50 transition" onclick="openWmsModal('picking_reserva')">
+        <div class="flex justify-between items-start mb-2">
+          <h3 class="text-sm font-semibold text-yellow-600">Picking Reserva</h3>
+          <i class="fas fa-archive text-yellow-300"></i>
         </div>
+        <p class="text-3xl font-bold text-yellow-600" id="ind-picking-res">0</p>
+        <p class="text-xs text-gray-400 mt-1">Unidades Pendentes</p>
       </div>
 
-      <!-- Tabela de Etiquetas -->
-      <div class="overflow-x-auto border border-gray-200 rounded-xl">
-        <table class="w-full text-left border-collapse text-sm">
-          <thead class="bg-gray-100 text-gray-600 text-xs uppercase">
-            <tr>
-              <th class="p-3">Romaneio</th>
-              <th class="p-3">Código</th>
-              <th class="p-3">Cód. Localizador</th>
-              <th class="p-3">Descrição</th>
-              <th class="p-3">Qtd</th>
-              <th class="p-3">Endereço</th>
-              <th class="p-3">Lote</th>
-              <th class="p-3">Validade</th>
-              <th class="p-3 text-center">Ação</th>
-            </tr>
-          </thead>
-          <tbody id="tabela-corpo">
-            <tr><td colspan="9" class="p-6 text-center text-gray-500 italic">Nenhum produto adicionado a este lote.</td></tr>
-          </tbody>
-        </table>
+      <div class="bg-white rounded-lg shadow p-5 border-l-4 border-red-500 cursor-pointer hover:bg-red-50 transition" onclick="openWmsModal('negativo')">
+        <div class="flex justify-between items-start mb-2">
+          <h3 class="text-sm font-semibold text-red-600">Saldo Negativo (Alerta)</h3>
+          <i class="fas fa-exclamation-triangle text-red-300"></i>
+        </div>
+        <p class="text-3xl font-bold text-red-600" id="ind-negativo">0</p>
+        <p class="text-xs text-gray-400 mt-1">Unidades Pendentes</p>
+      </div>
+    </div>
+
+    <!-- Gráficos -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+      <div class="bg-white rounded-lg shadow p-4 h-80 flex flex-col items-center">
+        <h3 class="text-sm font-semibold text-gray-700 w-full mb-2">Distribuição de Unidades Pendentes</h3>
+        <div class="relative w-full h-full flex justify-center pb-4">
+          <canvas id="chartStatus"></canvas>
+        </div>
+      </div>
+      <div class="bg-white rounded-lg shadow p-4 h-80 flex flex-col items-center">
+        <h3 class="text-sm font-semibold text-gray-700 w-full mb-2">Performance Global (Atendido x Pendente)</h3>
+        <div class="relative w-full h-full flex justify-center pb-4">
+          <canvas id="chartPerformance"></canvas>
+        </div>
       </div>
     </div>
   </main>
 
-  <!-- ======================================================================= -->
-  <!-- MODAL 1: DETALHES DO STATUS DE SEPARAÇÃO (COM EXCEL + PDF)              -->
-  <!-- ======================================================================= -->
-  <div id="modal-wms-backdrop" class="fixed inset-0 bg-black/60 z-50 items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-5xl w-full max-h-[88vh] flex flex-col overflow-hidden">
-      <div class="bg-blue-950 text-white px-5 py-4 flex flex-wrap justify-between items-center gap-3 border-b-4 border-red-600">
-        <h3 id="modal-wms-title" class="text-base font-black tracking-tight">Detalhes das Pendências</h3>
-        <div class="flex items-center gap-2">
-          <button id="btn-wms-export" type="button" class="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow transition flex items-center gap-1.5">
-            <i class="fas fa-file-excel"></i> Exportar Excel
-          </button>
-          <button id="btn-wms-export-pdf" type="button" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow transition flex items-center gap-1.5">
-            <i class="fas fa-file-pdf"></i> Exportar PDF
-          </button>
-          <button onclick="closeWmsModal()" type="button" class="bg-white/10 hover:bg-white/20 text-white font-bold px-3 py-1.5 rounded-lg text-sm ml-1">
-            &times;
-          </button>
-        </div>
-      </div>
-      <div class="overflow-auto flex-1">
-        <table class="w-full text-left border-collapse text-sm">
-          <thead class="bg-gray-100 sticky top-0 shadow-sm">
-            <tr id="modal-wms-thead"></tr>
-          </thead>
-          <tbody id="modal-wms-tbody"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- ======================================================================= -->
-  <!-- MODAL 2: DETALHAMENTO DE SETOR / ATENDIMENTO (COM EXCEL + PDF)          -->
-  <!-- ======================================================================= -->
-  <div id="modal-atendimento-detalhe" class="hidden fixed inset-0 bg-black/60 z-50 items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-6xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-      <div class="bg-blue-950 text-white px-5 py-4 flex flex-wrap justify-between items-center gap-3 border-b-4 border-red-600">
+  <!-- ===================================================================== -->
+  <!-- ABA 2: GERADOR DE ETIQUETAS DE RESSUPRIMENTO                          -->
+  <!-- ===================================================================== -->
+  <main id="view-etiquetas" class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 hidden">
+    <div class="bg-white p-6 rounded-lg shadow">
+      
+      <!-- Cabeçalho da Aba Etiquetas -->
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-4 mb-6 gap-4">
         <div>
-          <span id="modal-atend-badge-escopo" class="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-blue-600 text-white">BLOCO 1</span>
-          <h3 id="modal-atend-titulo" class="text-base font-black mt-1">Detalhamento</h3>
-          <p id="modal-atend-subtitulo" class="text-xs text-blue-200"></p>
+          <h2 class="text-xl font-bold text-blue-900">Geração de Etiquetas (Multilotes & Split Automático)</h2>
+          <p class="text-xs text-gray-500">Gera simultaneamente a planilha (.xls) e a folha de bipagem (.pdf) com códigos de barras espaçados para Zebra</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button id="btn-exportar-modal-atend" type="button" class="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow transition flex items-center gap-1.5">
-            <i class="fas fa-file-excel"></i> Exportar Excel
-          </button>
-          <button id="btn-exportar-modal-atend-pdf" type="button" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow transition flex items-center gap-1.5">
-            <i class="fas fa-file-pdf"></i> Exportar PDF
-          </button>
-          <button onclick="fecharModalAtendimentoDetalhe()" type="button" class="bg-white/10 hover:bg-white/20 text-white font-bold px-3 py-1.5 rounded-lg text-sm ml-1">
-            &times;
-          </button>
-        </div>
+        <button id="btn-abrir-relatorio" class="bg-purple-600 text-white font-bold px-4 py-2 rounded-lg shadow hover:bg-purple-700 transition flex items-center gap-2 text-sm">
+          <i class="fas fa-history"></i> Histórico e Relatórios (Firebase)
+        </button>
       </div>
 
-      <!-- Mini KPIs do Modal -->
-      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 p-3 bg-gray-50 border-b border-gray-200 text-center text-xs">
-        <div class="bg-white p-2 rounded border"><span class="text-[10px] text-gray-400 block">Produtos</span><b id="det-card-prods" class="text-sm">0</b></div>
-        <div class="bg-white p-2 rounded border"><span class="text-[10px] text-gray-400 block">Pickings</span><b id="det-card-ends" class="text-sm">0</b></div>
-        <div class="bg-white p-2 rounded border"><span class="text-[10px] text-gray-400 block">Solicitado</span><b id="det-card-total" class="text-sm">0</b></div>
-        <div class="bg-green-50 p-2 rounded border border-green-200"><span class="text-[10px] text-green-700 block">Atendido</span><b id="det-card-atendida" class="text-sm text-green-700">0</b></div>
-        <div class="bg-red-50 p-2 rounded border border-red-200"><span class="text-[10px] text-red-700 block">Pendente</span><b id="det-card-pendente" class="text-sm text-red-700">0</b></div>
-        <div class="bg-blue-50 p-2 rounded border border-blue-200"><span class="text-[10px] text-blue-700 block">% Atend.</span><b id="det-card-perc" class="text-sm text-blue-800">0%</b></div>
-      </div>
-
-      <!-- Reclassificação rápida de Outros -->
-      <div id="painel-reclassificar-outros" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span class="font-bold text-amber-900"><i class="fas fa-magic mr-1"></i> Mapear prefixo não classificado para um setor:</span>
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="select-prefixo-outros" class="border border-amber-300 rounded px-2 py-1 bg-white font-mono font-bold"></select>
-          <span>→</span>
-          <select id="select-destino-setor" class="border border-amber-300 rounded px-2 py-1 bg-white font-bold">
-            <option value="Fraldas">Fraldas</option>
-            <option value="Absorventes / Hig. Íntima">Absorventes / Hig. Íntima</option>
-            <option value="Grandes Volumes">Grandes Volumes</option>
-            <option value="Perfumaria">Perfumaria</option>
-            <option value="Volumosos / Latas (Mez.)">Volumosos / Latas (Mez.)</option>
-            <option value="Dermocosméticos">Dermocosméticos</option>
-            <option value="Medicamentos">Medicamentos</option>
-            <option value="Controlados / Antibióticos">Controlados / Antibióticos</option>
-            <option value="Alimentos / Conveniência">Alimentos / Conveniência</option>
-            <option value="Termolábeis">Termolábeis</option>
-            <option value="VH">VH</option>
-            <option value="VM">VM</option>
-          </select>
-          <button onclick="salvarMapeamentoRapido()" type="button" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3 py-1 rounded">Aplicar</button>
-        </div>
-      </div>
-
-      <!-- Filtro interno -->
-      <div class="px-4 py-2.5 bg-white border-b border-gray-200 flex flex-wrap justify-between items-center gap-2">
-        <input id="modal-atend-busca" type="text" placeholder="Filtrar por código, descrição, endereço ou picking..." class="border border-gray-300 rounded-lg px-3 py-1.5 text-xs w-full sm:w-80" />
-        <span id="modal-atend-contagem" class="text-xs text-gray-500 font-medium"></span>
-      </div>
-
-      <div class="overflow-auto flex-1">
-        <table class="w-full text-left border-collapse text-xs">
-          <thead class="bg-gray-100 text-gray-600 uppercase sticky top-0">
-            <tr>
-              <th class="p-2.5">Produto</th>
-              <th class="p-2.5">Descrição</th>
-              <th class="p-2.5">End. Origem</th>
-              <th class="p-2.5">Picking Sep.</th>
-              <th class="p-2.5 text-center">Base</th>
-              <th class="p-2.5">Setor</th>
-              <th class="p-2.5 text-center">Origem</th>
-              <th class="p-2.5 text-right">Solic.</th>
-              <th class="p-2.5 text-right">Atend.</th>
-              <th class="p-2.5 text-right">Pend.</th>
-              <th class="p-2.5 text-right">% Atend.</th>
-              <th class="p-2.5 text-right">Saldo Pk.</th>
-            </tr>
-          </thead>
-          <tbody id="modal-atend-tbody" class="divide-y divide-gray-100"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL 3: SELEÇÃO DE ENDEREÇO PARA ETIQUETA -->
-  <div id="modal-selecao-endereco" class="hidden fixed inset-0 bg-black/60 z-50 items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden">
-      <div class="bg-blue-950 text-white px-5 py-3.5 flex justify-between items-center border-b-4 border-red-600">
-        <h3 class="text-sm font-black uppercase">Confirmar Endereço de Retirada</h3>
-        <button id="btn-fechar-sel-end" type="button" class="text-white font-bold text-lg">&times;</button>
-      </div>
-      <div class="p-4 space-y-3 max-h-[75vh] overflow-y-auto">
-        <div class="bg-gray-100 p-3 rounded-lg flex justify-between items-center text-xs">
+      <!-- Inserção de Produtos + Apontadores da Sessão -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
+        
+        <!-- Card Inserção -->
+        <div class="lg:col-span-5 border p-4 rounded-lg bg-gray-50 flex flex-col justify-between">
           <div>
-            <span class="text-gray-500 block">Produto:</span>
-            <b id="sel-end-prod-info" class="text-gray-900 text-sm"></b>
+            <h3 class="text-sm font-bold text-gray-700 uppercase mb-3"><i class="fas fa-barcode mr-1 text-blue-600"></i> Inserir Produto para Etiqueta</h3>
+            <div class="flex gap-2 mb-2">
+              <input type="number" id="input-codigo" placeholder="Código do Produto" class="flex-1 px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white" disabled>
+              <input type="number" id="input-qtd" placeholder="Qtd (Opcional)" class="w-32 px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white" disabled title="Deixe em branco para usar a qtd da planilha">
+              <button id="btn-adicionar" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 font-bold transition" disabled>
+                Adicionar
+              </button>
+            </div>
           </div>
-          <div class="text-right">
-            <span class="text-gray-500 block">Qtd. Solicitada:</span>
-            <b id="sel-end-qtd-info" class="text-blue-700 text-base"></b>
-          </div>
+          <p class="text-xs text-gray-500 mt-2">Ao adicionar, o sistema abre o painel com a <b>Reserva Sugerida</b> e todos os outros endereços disponíveis. Na tabela abaixo, clique no ícone <i class="fas fa-edit text-blue-600"></i> na coluna <b>LOTE</b> para alterar lote/validade se necessário.</p>
         </div>
-        <div class="text-xs text-gray-600">
-          Sugerido no Mapa: <span id="sel-end-sugerido-badge" class="font-mono font-bold bg-blue-100 text-blue-900 px-2 py-0.5 rounded"></span>
-        </div>
-        <div id="box-reserva-sugerida"></div>
-        <div class="pt-2">
-          <span class="text-[11px] font-bold uppercase text-gray-500 block mb-1.5">Outros Endereços Disponíveis:</span>
-          <div id="lista-outros-enderecos" class="space-y-2"></div>
-        </div>
-      </div>
-      <div class="bg-gray-50 px-4 py-3 border-t flex justify-end">
-        <button id="btn-cancelar-sel-end" type="button" class="bg-gray-200 hover:bg-gray-300 text-gray-800 text-xs font-bold px-4 py-2 rounded-lg">Cancelar</button>
-      </div>
-    </div>
-  </div>
 
-  <!-- MODAL 4: EDITAR LOTE / VALIDADE -->
-  <div id="modal-editar-lote" class="hidden fixed inset-0 bg-black/60 z-50 items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
-      <div class="bg-blue-950 text-white px-5 py-3.5 flex justify-between items-center">
-        <h3 class="text-sm font-black uppercase">Alterar Lote / Validade</h3>
-        <button onclick="fecharModalEditarLote()" type="button" class="text-white font-bold text-lg">&times;</button>
-      </div>
-      <div class="p-4 space-y-3 text-xs">
-        <div class="bg-gray-50 p-2.5 rounded border">
-          <p id="edit-lote-prod" class="font-bold text-gray-900"></p>
-          <p class="text-gray-600 mt-1">Endereço: <b id="edit-lote-end"></b> | Qtd: <b id="edit-lote-qtd"></b></p>
-          <p class="text-gray-600">Atual: <b id="edit-lote-atual"></b></p>
-        </div>
-        <div>
-          <span class="font-bold text-gray-700 block mb-1">Lotes Disponíveis neste Endereço:</span>
-          <div id="edit-lote-opcoes" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
-        </div>
-        <div class="border-t pt-2.5 grid grid-cols-2 gap-2">
-          <div>
-            <label class="font-bold text-gray-700 block mb-1">Ou digite o Lote:</label>
-            <input id="input-novo-lote" type="text" class="w-full border rounded px-2.5 py-1.5 uppercase font-mono" />
+        <!-- Cards Indicadores da Sessão -->
+        <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-blue-50 border border-blue-200 p-4 rounded-lg flex flex-col justify-center items-center">
+            <h4 class="text-xs font-bold text-blue-800 uppercase mb-1">Unidades Geradas</h4>
+            <p id="dash-total-unidades" class="text-3xl font-black text-blue-600">0</p>
           </div>
-          <div>
-            <label class="font-bold text-gray-700 block mb-1">Validade (MM/AAAA):</label>
-            <input id="input-nova-validade" type="text" placeholder="12/2027" class="w-full border rounded px-2.5 py-1.5" />
+          <div class="bg-green-50 border border-green-200 p-4 rounded-lg flex flex-col justify-center items-center">
+            <h4 class="text-xs font-bold text-green-800 uppercase mb-1">Qtd. Etiquetas</h4>
+            <p id="dash-total-etiquetas" class="text-3xl font-black text-green-600">0</p>
+          </div>
+          <div class="bg-purple-50 border border-purple-200 p-3 rounded-lg">
+            <h4 class="text-xs font-bold text-purple-800 uppercase mb-1">Top Setores (Sessão)</h4>
+            <div class="max-h-20 overflow-y-auto pr-1">
+              <ul id="dash-setores" class="text-xs text-purple-900 space-y-1 font-medium">
+                <li class="text-purple-400 italic">Nenhum dado</li>
+              </ul>
+            </div>
           </div>
         </div>
-      </div>
-      <div class="bg-gray-50 px-4 py-3 border-t flex justify-end gap-2">
-        <button onclick="fecharModalEditarLote()" type="button" class="bg-gray-200 text-gray-800 text-xs font-bold px-3 py-1.5 rounded">Cancelar</button>
-        <button id="btn-salvar-edicao-lote" type="button" class="bg-blue-700 text-white text-xs font-bold px-4 py-1.5 rounded">Salvar Manual</button>
-      </div>
-    </div>
-  </div>
 
-  <!-- MODAL 5: REGRAS DE PREFIXO CUSTOMIZADAS -->
-  <div id="modal-mapeamento-prefixos" class="hidden fixed inset-0 bg-black/60 z-50 items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
-      <div class="bg-blue-950 text-white px-5 py-3.5 flex justify-between items-center">
-        <h3 class="text-sm font-black uppercase">Mapeamento Personalizado de Prefixos</h3>
-        <button onclick="fecharModalMapeamento()" type="button" class="text-white font-bold text-lg">&times;</button>
       </div>
-      <div class="p-4 space-y-3 text-xs">
-        <div class="flex gap-2">
-          <input id="novo-prefixo-input" type="text" placeholder="Prefixo (Ex: V50)" class="border rounded px-2.5 py-1.5 uppercase font-mono w-32" />
-          <select id="novo-prefixo-setor" class="border rounded px-2.5 py-1.5 flex-1 font-bold">
-            <option value="Fraldas">Fraldas</option>
-            <option value="Absorventes / Hig. Íntima">Absorventes / Hig. Íntima</option>
-            <option value="Grandes Volumes">Grandes Volumes</option>
-            <option value="Perfumaria">Perfumaria</option>
-            <option value="Volumosos / Latas (Mez.)">Volumosos / Latas (Mez.)</option>
-            <option value="Dermocosméticos">Dermocosméticos</option>
-            <option value="Medicamentos">Medicamentos</option>
-            <option value="Controlados / Antibióticos">Controlados / Antibióticos</option>
-            <option value="Alimentos / Conveniência">Alimentos / Conveniência</option>
-            <option value="Termolábeis">Termolábeis</option>
-            <option value="VH">VH</option>
-            <option value="VM">VM</option>
-          </select>
-          <button onclick="adicionarPrefixoManual()" type="button" class="bg-blue-700 text-white font-bold px-3 py-1.5 rounded">Adicionar</button>
-        </div>
-        <div id="lista-regras-custom" class="border rounded divide-y max-h-56 overflow-y-auto"></div>
-      </div>
-    </div>
-  </div>
 
-  <!-- MODAL 6: RELATÓRIO HISTÓRICO FIREBASE -->
-  <div id="modal-relatorio" class="hidden fixed inset-0 bg-black/60 z-50 items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[88vh] flex flex-col overflow-hidden">
-      <div class="bg-blue-950 text-white px-5 py-3.5 flex justify-between items-center border-b-4 border-red-600">
-        <h3 class="text-sm font-black uppercase">Histórico de Etiquetas Geradas (Firebase)</h3>
-        <button id="btn-fechar-relatorio" type="button" class="text-white font-bold text-lg">&times;</button>
-      </div>
-      <div class="p-4 bg-gray-50 border-b flex flex-wrap items-end gap-3 text-xs">
-        <div>
-          <label class="block font-bold text-gray-700 mb-1">Data Inicial</label>
-          <input id="filtro-data-inicio" type="date" class="border rounded px-2.5 py-1.5 bg-white" />
-        </div>
-        <div>
-          <label class="block font-bold text-gray-700 mb-1">Data Final</label>
-          <input id="filtro-data-fim" type="date" class="border rounded px-2.5 py-1.5 bg-white" />
-        </div>
-        <div>
-          <label class="block font-bold text-gray-700 mb-1">Operador ou Lote</label>
-          <input id="filtro-operador-relatorio" type="text" placeholder="Ex: RENATO" class="border rounded px-2.5 py-1.5 bg-white uppercase" />
-        </div>
-        <button id="btn-buscar-relatorio" type="button" class="bg-blue-800 hover:bg-blue-900 text-white font-bold px-4 py-1.5 rounded">Buscar</button>
-      </div>
-      <div id="relatorio-status" class="hidden p-4 text-center text-xs font-bold text-blue-700">Buscando registros no Firebase...</div>
-      <div id="relatorio-resultados" class="hidden flex-1 flex-col overflow-hidden p-4 space-y-3">
-        <div class="grid grid-cols-3 gap-3 text-xs">
-          <div class="bg-blue-50 p-2.5 rounded border border-blue-200 text-center">
-            <span class="block text-gray-500">Total Etiquetas</span>
-            <b id="rel-total-etiquetas" class="text-lg text-blue-950">0</b>
-          </div>
-          <div class="bg-green-50 p-2.5 rounded border border-green-200 text-center">
-            <span class="block text-gray-500">Total Unidades</span>
-            <b id="rel-total-unidades" class="text-lg text-green-800">0</b>
-          </div>
-          <div class="bg-purple-50 p-2 rounded border border-purple-200 overflow-y-auto max-h-20">
-            <ul id="rel-setores" class="space-y-0.5"></ul>
+      <!-- Tabela de Etiquetas -->
+      <div class="border rounded-lg overflow-hidden">
+        <div class="bg-gray-50 px-4 py-3 border-b flex flex-wrap justify-between items-center gap-3">
+          <h3 class="font-bold text-gray-700 text-sm uppercase">Lista para Exportação</h3>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-limpar" class="bg-red-100 text-red-700 border border-red-300 px-3 py-1.5 rounded hover:bg-red-200 disabled:opacity-50 text-xs font-bold transition" disabled>
+              <i class="fas fa-trash-alt mr-1"></i> Limpar Lista
+            </button>
+            <button id="btn-somente-pdf" class="bg-slate-700 text-white px-3.5 py-1.5 rounded hover:bg-slate-800 disabled:opacity-50 text-xs font-bold transition shadow-sm" disabled title="Baixar apenas a folha de bipagem em PDF">
+              <i class="fas fa-file-pdf mr-1 text-red-300"></i> Apenas PDF Bipagem
+            </button>
+            <button id="btn-exportar" class="bg-green-600 text-white px-4 py-1.5 rounded hover:bg-green-700 disabled:opacity-50 text-xs font-bold transition shadow-sm" disabled>
+              <i class="fas fa-file-export mr-1"></i> Gerar Etiquetas (.xls + .pdf) & Salvar
+            </button>
           </div>
         </div>
-        <div class="overflow-auto flex-1 border rounded">
-          <table class="w-full text-left text-xs">
-            <thead class="bg-gray-100 sticky top-0">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left border-collapse">
+            <thead class="bg-gray-100 text-gray-700 text-xs uppercase">
               <tr>
-                <th class="p-2">Data/Hora</th>
-                <th class="p-2">Operador / Lote</th>
-                <th class="p-2">Código</th>
-                <th class="p-2">Descrição</th>
-                <th class="p-2">Qtd</th>
-                <th class="p-2">Endereço</th>
+                <th class="p-3 border-b">ROMANEIO</th>
+                <th class="p-3 border-b">CÓDIGO</th>
+                <th class="p-3 border-b">CÓD. LOC.</th>
+                <th class="p-3 border-b">DESCRIÇÃO</th>
+                <th class="p-3 border-b">QTD</th>
+                <th class="p-3 border-b">ENDEREÇO</th>
+                <th class="p-3 border-b">LOTE</th>
+                <th class="p-3 border-b">VALIDADE</th>
+                <th class="p-3 border-b text-center">AÇÃO</th>
               </tr>
             </thead>
-            <tbody id="relatorio-tabela-corpo"></tbody>
+            <tbody id="tabela-corpo">
+              <tr><td colspan="9" class="p-6 text-center text-gray-500 italic">Nenhum produto adicionado à lista.</td></tr>
+            </tbody>
           </table>
         </div>
       </div>
+
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- ABA 3: ATENDIMENTO (BLOCO 1: ATENDIMENTO GERAL | BLOCO 2: PICKING RESERVA) -->
+  <!-- ===================================================================== -->
+  <main id="view-atendimento" class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 hidden">
+    
+    <!-- Cabeçalho da Aba Atendimento -->
+    <div class="bg-white rounded-lg shadow p-5 mb-6 border-l-4 border-blue-900 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-xl font-bold text-blue-950">Painel de Atendimento & Picking Reserva</h2>
+          <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-blue-100 text-blue-800">Base Compartilhada (Importação Única)</span>
+        </div>
+        <p class="text-xs text-gray-500 mt-1">Visão consolidada do Mapa de Ressuprimento completo e apuração exclusiva do Picking Reserva por setor</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="btn-gerenciar-mapeamento" onclick="abrirModalMapeamento()" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold px-4 py-2 rounded-lg shadow transition flex items-center gap-2">
+          <i class="fas fa-sliders-h"></i> Mapeamento de Prefixos (<span id="badge-regras-custom">0</span>)
+        </button>
+        <button id="btn-exportar-atendimento-excel" class="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-4 py-2 rounded-lg shadow transition flex items-center gap-2">
+          <i class="fas fa-file-excel"></i> Exportar Relatório (.xlsx)
+        </button>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- BLOCO 1: ATENDIMENTO GERAL (MAPA DE RESSUPRIMENTO COMPLETO)         -->
+    <!-- =================================================================== -->
+    <section class="mb-8">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 pb-2 border-b-2 border-blue-800">
+        <div class="flex items-center gap-2">
+          <span class="bg-blue-900 text-white text-xs font-black px-2.5 py-1 rounded">BLOCO 1</span>
+          <h3 class="text-base font-bold text-blue-950 uppercase tracking-wide">Atendimento Geral (Mapa de Ressuprimento Completo)</h3>
+        </div>
+        <span class="text-xs text-gray-500 font-medium">Clique em qualquer card para abrir a rastreabilidade detalhada</span>
+      </div>
+
+      <!-- KPIs Consolidados do Mapa Completo (4 Cards Clicáveis) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        <!-- % Atendimento Total do Mapa -->
+        <div onclick="abrirDetalheSetorAtendimento('GERAL', 'TODOS')" class="bg-white rounded-lg shadow p-4 border-t-4 border-blue-700 cursor-pointer hover:bg-blue-50/60 hover:shadow-md transition flex flex-col justify-between">
+          <div class="flex justify-between items-start">
+            <p class="text-xs font-bold text-gray-500 uppercase">% Atendimento Total</p>
+            <i class="fas fa-percentage text-blue-200 text-xl"></i>
+          </div>
+          <p class="text-3xl font-black text-blue-700 my-1" id="b1-perc-total">0,00%</p>
+          <p class="text-[11px] text-gray-500" id="b1-perc-sub">Mapa de ressuprimento completo</p>
+        </div>
+
+        <!-- Quantidade Total Solicitada -->
+        <div onclick="abrirDetalheSetorAtendimento('GERAL', 'TODOS')" class="bg-white rounded-lg shadow p-4 border-t-4 border-slate-600 cursor-pointer hover:bg-slate-50 hover:shadow-md transition flex flex-col justify-between">
+          <div class="flex justify-between items-start">
+            <p class="text-xs font-bold text-gray-500 uppercase">Qtd. Total Solicitada</p>
+            <i class="fas fa-clipboard-list text-slate-300 text-xl"></i>
+          </div>
+          <p class="text-3xl font-black text-slate-800 my-1" id="b1-qtd-solicitada">0</p>
+          <p class="text-[11px] text-gray-500" id="b1-qtd-solicitada-sub">0 produtos | 0 endereços</p>
+        </div>
+
+        <!-- Quantidade Já Atendida -->
+        <div onclick="abrirDetalheSetorAtendimento('GERAL', 'TODOS')" class="bg-white rounded-lg shadow p-4 border-t-4 border-green-600 cursor-pointer hover:bg-green-50/60 hover:shadow-md transition flex flex-col justify-between">
+          <div class="flex justify-between items-start">
+            <p class="text-xs font-bold text-green-700 uppercase">Qtd. Já Atendida</p>
+            <i class="fas fa-check-circle text-green-200 text-xl"></i>
+          </div>
+          <p class="text-3xl font-black text-green-600 my-1" id="b1-qtd-atendida">0</p>
+          <p class="text-[11px] text-gray-500">Unidades efetivamente separadas</p>
+        </div>
+
+        <!-- Quantidade Pendente de Atendimento -->
+        <div onclick="abrirDetalheSetorAtendimento('GERAL', 'PENDENTES')" class="bg-white rounded-lg shadow p-4 border-t-4 border-red-600 cursor-pointer hover:bg-red-50/60 hover:shadow-md transition flex flex-col justify-between">
+          <div class="flex justify-between items-start">
+            <p class="text-xs font-bold text-red-700 uppercase">Qtd. Pendente</p>
+            <i class="fas fa-clock text-red-200 text-xl"></i>
+          </div>
+          <p class="text-3xl font-black text-red-600 my-1" id="b1-qtd-pendente">0</p>
+          <p class="text-[11px] text-gray-500">Clique para auditar pendências</p>
+        </div>
+      </div>
+
+      <!-- Cards por Setor/Categoria do Mapa Geral -->
+      <div id="b1-cards-setores" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+        <!-- Preenchido via JS -->
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- BLOCO 2: ATENDIMENTO DO PICKING RESERVA (EXCLUSIVO)                 -->
+    <!-- =================================================================== -->
+    <section class="mb-8">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3 pb-2 border-b-2 border-red-700">
+        <div class="flex items-center gap-2">
+          <span class="bg-red-700 text-white text-xs font-black px-2.5 py-1 rounded">BLOCO 2</span>
+          <h3 class="text-base font-bold text-blue-950 uppercase tracking-wide">Atendimento do Picking Reserva</h3>
+        </div>
+        <span class="text-xs text-gray-500 font-medium">Apuração exclusiva dos endereços de Picking Reserva por setor</span>
+      </div>
+
+      <!-- Card Consolidado do Picking Reserva -->
+      <div onclick="abrirDetalheSetorAtendimento('RESERVA', 'TODOS')" class="bg-white rounded-lg shadow p-5 mb-4 border-l-4 border-red-700 cursor-pointer hover:bg-blue-50/40 hover:shadow-md transition">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-lg bg-blue-900 text-white flex items-center justify-center shrink-0">
+              <i class="fas fa-archive text-xl"></i>
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h4 class="text-base font-extrabold text-blue-950 uppercase">Consolidado Geral – Picking Reserva</h4>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-red-100 text-red-800">Clique para detalhar</span>
+              </div>
+              <p class="text-xs text-gray-500 mt-0.5" id="b2-consolidado-meta">0 produtos | 0 endereços de picking reserva identificados</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 lg:gap-6 items-center">
+            <div>
+              <span class="text-[11px] font-bold text-gray-400 uppercase block">Total Picking Reserva</span>
+              <span class="text-xl font-black text-slate-800" id="b2-total-solicitada">0</span>
+            </div>
+            <div>
+              <span class="text-[11px] font-bold text-gray-400 uppercase block">Já Atendida</span>
+              <span class="text-xl font-black text-green-600" id="b2-total-atendida">0</span>
+            </div>
+            <div>
+              <span class="text-[11px] font-bold text-gray-400 uppercase block">Pendente</span>
+              <span class="text-xl font-black text-red-600" id="b2-total-pendente">0</span>
+            </div>
+            <div class="bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 text-center">
+              <span class="text-[10px] font-bold text-blue-800 uppercase block">% Atendimento</span>
+              <span class="text-2xl font-black text-blue-700" id="b2-perc-total">0,00%</span>
+            </div>
+          </div>
+        </div>
+        <div class="w-full bg-gray-200 rounded-full h-2.5 mt-4 overflow-hidden">
+          <div id="b2-barra-progresso" class="bg-blue-700 h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- 6 Cards Individuais dos Setores do Picking Reserva -->
+      <div id="b2-cards-setores" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <!-- Preenchido via JS: Perfumaria e Volumosos, Medicamentos, Dermocosméticos, VH, VM, Outros -->
+      </div>
+    </section>
+
+    <!-- Gráficos Comparativos (Bloco 1 vs Bloco 2) -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+      <div class="bg-white rounded-lg shadow p-4 h-80 flex flex-col">
+        <h3 class="text-sm font-bold text-blue-950 mb-2">Atendimento Geral vs. Picking Reserva por Setor (%)</h3>
+        <div class="relative w-full flex-1">
+          <canvas id="chartAtendComparativoPerc"></canvas>
+        </div>
+      </div>
+      <div class="bg-white rounded-lg shadow p-4 h-80 flex flex-col">
+        <h3 class="text-sm font-bold text-blue-950 mb-2">Picking Reserva: Volume Atendido vs. Pendente por Setor (Un.)</h3>
+        <div class="relative w-full flex-1">
+          <canvas id="chartAtendReservaVol"></canvas>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: DETALHAMENTO DE SETOR / CARD CLICÁVEL (ABA ATENDIMENTO)      -->
+  <!-- ===================================================================== -->
+  <div id="modal-atendimento-detalhe" class="fixed inset-0 bg-black bg-opacity-60 hidden justify-center items-center z-50 p-4">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-6xl flex flex-col max-h-[92vh]">
+      <!-- Cabeçalho do Modal -->
+      <div class="px-6 py-4 border-b bg-blue-900 text-white rounded-t-lg flex justify-between items-center">
+        <div>
+          <div class="flex items-center gap-2">
+            <span id="modal-atend-badge-escopo" class="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-red-600 text-white">PICKING RESERVA</span>
+            <h3 class="text-lg font-bold" id="modal-atend-titulo">Detalhamento do Setor</h3>
+          </div>
+          <p class="text-xs text-blue-200 mt-0.5" id="modal-atend-subtitulo">Rastreabilidade completa de produtos, endereços e quantidades</p>
+        </div>
+        <button onclick="fecharModalAtendimentoDetalhe()" class="text-blue-200 hover:text-white text-2xl font-bold leading-none">&times;</button>
+      </div>
+
+      <!-- Resumo Numérico do Setor Selecionado -->
+      <div class="grid grid-cols-2 sm:grid-cols-6 gap-3 p-4 bg-gray-50 border-b text-center">
+        <div class="bg-white p-2.5 rounded border">
+          <span class="text-[10px] font-bold text-gray-400 uppercase block">Produtos</span>
+          <span class="text-lg font-black text-gray-800" id="det-card-prods">0</span>
+        </div>
+        <div class="bg-white p-2.5 rounded border">
+          <span class="text-[10px] font-bold text-gray-400 uppercase block">Endereços</span>
+          <span class="text-lg font-black text-blue-800" id="det-card-ends">0</span>
+        </div>
+        <div class="bg-white p-2.5 rounded border">
+          <span class="text-[10px] font-bold text-gray-400 uppercase block">Qtd. Total</span>
+          <span class="text-lg font-black text-slate-800" id="det-card-total">0</span>
+        </div>
+        <div class="bg-white p-2.5 rounded border">
+          <span class="text-[10px] font-bold text-gray-400 uppercase block">Atendida</span>
+          <span class="text-lg font-black text-green-600" id="det-card-atendida">0</span>
+        </div>
+        <div class="bg-white p-2.5 rounded border">
+          <span class="text-[10px] font-bold text-gray-400 uppercase block">Pendente</span>
+          <span class="text-lg font-black text-red-600" id="det-card-pendente">0</span>
+        </div>
+        <div class="bg-blue-50 p-2.5 rounded border border-blue-200">
+          <span class="text-[10px] font-bold text-blue-800 uppercase block">% Atendimento</span>
+          <span class="text-lg font-black text-blue-700" id="det-card-perc">0,00%</span>
+        </div>
+      </div>
+
+      <!-- Painel Especial para "Outros": Reclassificação Rápida de Prefixos Não Mapeados -->
+      <div id="painel-reclassificar-outros" class="hidden bg-amber-50 border-b border-amber-200 px-5 py-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h4 class="text-xs font-bold text-amber-900 uppercase"><i class="fas fa-tools mr-1"></i> Mapeamento Rápido de Endereços "Outros"</h4>
+            <p class="text-[11px] text-amber-800">Selecione um prefixo encontrado em "Outros" e vincule ao setor correto para recalcular automaticamente todos os indicadores:</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="select-prefixo-outros" class="border border-amber-300 rounded px-2.5 py-1.5 text-xs font-bold bg-white text-gray-800"></select>
+            <span class="text-xs font-bold text-amber-900">→</span>
+            <select id="select-destino-setor" class="border border-amber-300 rounded px-2.5 py-1.5 text-xs font-bold bg-white text-gray-800">
+              <option value="Fraldas">Fraldas</option>
+              <option value="Absorventes / Hig. Íntima">Absorventes / Hig. Íntima</option>
+              <option value="Grandes Volumes">Grandes Volumes</option>
+              <option value="Perfumaria">Perfumaria</option>
+              <option value="Volumosos / Latas (Mez.)">Volumosos / Latas (Mez.)</option>
+              <option value="Dermocosméticos">Dermocosméticos</option>
+              <option value="Medicamentos">Medicamentos</option>
+              <option value="Controlados / Antibióticos">Controlados / Antibióticos</option>
+              <option value="Alimentos / Conveniência">Alimentos / Conveniência</option>
+              <option value="Termolábeis">Termolábeis</option>
+              <option value="VH">VH</option>
+              <option value="VM">VM</option>
+            </select>
+            <button onclick="salvarMapeamentoRapido()" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold px-3.5 py-1.5 rounded shadow transition">
+              <i class="fas fa-check mr-1"></i> Aplicar & Recalcular
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra de Busca e Exportação do Modal -->
+      <div class="px-5 py-3 bg-white border-b flex flex-col sm:flex-row justify-between items-center gap-3">
+        <input type="text" id="modal-atend-busca" placeholder="Filtrar por código, descrição, endereço ou romaneio..." class="border rounded-lg px-3 py-1.5 text-xs w-full sm:w-80 focus:outline-none focus:ring-2 focus:ring-blue-500">
+        <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+          <span id="modal-atend-contagem" class="text-xs text-gray-500 font-medium">0 registros</span>
+          <button id="btn-exportar-modal-atend" class="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-3.5 py-1.5 rounded shadow flex items-center gap-1.5">
+            <i class="fas fa-file-excel"></i> Exportar Visão (.xlsx)
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabela de Registros que Compõem o Indicador -->
+      <div class="overflow-y-auto flex-1">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead class="bg-gray-100 text-gray-700 uppercase sticky top-0 shadow-sm z-10">
+            <tr>
+              <th class="p-3 border-b">Produto</th>
+              <th class="p-3 border-b">Descrição</th>
+              <th class="p-3 border-b">End. Origem</th>
+              <th class="p-3 border-b">Picking Separação</th>
+              <th class="p-3 border-b text-center">Base Picking</th>
+              <th class="p-3 border-b">Setor</th>
+              <th class="p-3 border-b text-center">Tipo Origem</th>
+              <th class="p-3 border-b text-right">Qtd. Total</th>
+              <th class="p-3 border-b text-right">Atendida</th>
+              <th class="p-3 border-b text-right">Pendente</th>
+              <th class="p-3 border-b text-right">% Atend.</th>
+              <th class="p-3 border-b text-right">Saldo Picking</th>
+            </tr>
+          </thead>
+          <tbody id="modal-atend-tbody" class="divide-y divide-gray-200"></tbody>
+        </table>
+      </div>
+
+      <div class="px-6 py-3 border-t bg-gray-50 text-right rounded-b-lg">
+        <button onclick="fecharModalAtendimentoDetalhe()" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-1.5 px-5 rounded text-xs">Fechar</button>
+      </div>
     </div>
   </div>
 
-  <!-- ======================================================================= -->
-  <!-- SCRIPTS E FIREBASE                                                      -->
-  <!-- ======================================================================= -->
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: GERENCIADOR DE REGRAS DE MAPEAMENTO DE PREFIXOS              -->
+  <!-- ===================================================================== -->
+  <div id="modal-mapeamento-prefixos" class="fixed inset-0 bg-black bg-opacity-60 hidden justify-center items-center z-50 p-4">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl flex flex-col max-h-[85vh]">
+      <div class="px-5 py-4 border-b bg-blue-900 text-white rounded-t-lg flex justify-between items-center">
+        <div>
+          <h3 class="text-base font-bold"><i class="fas fa-map-signs mr-2"></i>Regras de Classificação de Endereços</h3>
+          <p class="text-xs text-blue-200">Regras padrão e mapeamentos personalizados salvos no navegador</p>
+        </div>
+        <button onclick="fecharModalMapeamento()" class="text-blue-200 hover:text-white text-2xl font-bold leading-none">&times;</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div class="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs">
+          <p class="font-bold text-blue-950 uppercase mb-1.5">Regras Padrão (Cruzamento pelo Picking de Separação):</p>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-gray-700">
+            <div><span class="font-bold text-blue-900">Fraldas:</span> V24</div>
+            <div><span class="font-bold text-blue-900">Absorventes / Hig. Íntima:</span> V23</div>
+            <div><span class="font-bold text-blue-900">Grandes Volumes:</span> V25</div>
+            <div><span class="font-bold text-blue-900">Perfumaria:</span> V41</div>
+            <div><span class="font-bold text-blue-900">Volumosos / Latas (Mez.):</span> VY</div>
+            <div><span class="font-bold text-blue-900">Dermocosméticos:</span> VW</div>
+            <div><span class="font-bold text-blue-900">Medicamentos:</span> V43</div>
+            <div><span class="font-bold text-blue-900">Controlados / Antibióticos:</span> VX</div>
+            <div><span class="font-bold text-blue-900">Alimentos / Conveniência:</span> VR</div>
+            <div><span class="font-bold text-blue-900">Termolábeis:</span> VG</div>
+            <div><span class="font-bold text-blue-900">VH:</span> VH</div>
+            <div><span class="font-bold text-blue-900">VM:</span> VM</div>
+            <div><span class="font-bold text-red-700">Outros:</span> Sem picking ou prefixo não mapeado</div>
+          </div>
+        </div>
+
+        <div class="border rounded-lg p-3 bg-gray-50">
+          <p class="text-xs font-bold text-gray-700 uppercase mb-2">Adicionar Novo Prefixo Personalizado:</p>
+          <div class="flex flex-wrap gap-2">
+            <input type="text" id="novo-prefixo-input" placeholder="Ex: V15 ou VJ01" class="border rounded px-3 py-1.5 text-xs uppercase font-bold flex-1 min-w-[140px]">
+            <select id="novo-prefixo-setor" class="border rounded px-3 py-1.5 text-xs font-bold bg-white">
+              <option value="Fraldas">Fraldas</option>
+              <option value="Absorventes / Hig. Íntima">Absorventes / Hig. Íntima</option>
+              <option value="Grandes Volumes">Grandes Volumes</option>
+              <option value="Perfumaria">Perfumaria</option>
+              <option value="Volumosos / Latas (Mez.)">Volumosos / Latas (Mez.)</option>
+              <option value="Dermocosméticos">Dermocosméticos</option>
+              <option value="Medicamentos">Medicamentos</option>
+              <option value="Controlados / Antibióticos">Controlados / Antibióticos</option>
+              <option value="Alimentos / Conveniência">Alimentos / Conveniência</option>
+              <option value="Termolábeis">Termolábeis</option>
+              <option value="VH">VH</option>
+              <option value="VM">VM</option>
+            </select>
+            <button onclick="adicionarPrefixoManual()" class="bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold px-4 py-1.5 rounded">Adicionar</button>
+          </div>
+        </div>
+
+        <div>
+          <p class="text-xs font-bold text-gray-700 uppercase mb-2">Mapeamentos Personalizados Ativos:</p>
+          <div id="lista-regras-custom" class="divide-y border rounded-lg text-xs">
+            <p class="p-3 text-gray-400 italic">Nenhuma regra personalizada cadastrada.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-t bg-gray-50 text-right rounded-b-lg">
+        <button onclick="fecharModalMapeamento()" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-bold py-1.5 px-4 rounded text-xs">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 1: DETALHES DO MAPA DE ATENDIMENTO                              -->
+  <!-- ===================================================================== -->
+  <div id="modal-wms-backdrop" class="modal-wms fixed inset-0 z-40 items-center justify-center p-4">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-5xl flex flex-col max-h-[90vh]">
+      <div class="px-6 py-4 border-b flex justify-between items-center bg-gray-50 rounded-t-lg">
+        <h3 class="text-lg font-bold text-gray-800" id="modal-wms-title">Detalhes</h3>
+        <div class="flex gap-3">
+          <button id="btn-wms-export" class="bg-green-600 hover:bg-green-700 text-white px-4 py-1.5 rounded text-sm font-semibold shadow flex items-center gap-2">
+            <i class="fas fa-file-excel"></i> Exportar Excel
+          </button>
+          <button onclick="closeWmsModal()" class="text-gray-500 hover:text-gray-800">
+            <i class="fas fa-times text-xl"></i>
+          </button>
+        </div>
+      </div>
+      <div class="p-0 overflow-y-auto flex-1">
+        <table class="min-w-full text-left text-sm border-collapse">
+          <thead class="bg-gray-100 sticky top-0 shadow-sm">
+            <tr id="modal-wms-thead"></tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200" id="modal-wms-tbody"></tbody>
+        </table>
+      </div>
+      <div class="px-6 py-3 border-t bg-gray-50 text-right rounded-b-lg">
+        <button onclick="closeWmsModal()" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-1.5 px-4 rounded">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: RELATÓRIOS HISTÓRICOS DE ETIQUETAS (FIREBASE)                -->
+  <!-- ===================================================================== -->
+  <div id="modal-relatorio" class="fixed inset-0 bg-black bg-opacity-50 hidden justify-center items-center z-50 p-4">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-5xl flex flex-col max-h-[90vh]">
+      <div class="flex justify-between items-center p-5 border-b bg-gray-50 rounded-t-lg">
+        <h2 class="text-xl font-bold text-gray-800"><i class="fas fa-chart-bar text-purple-600 mr-2"></i>Relatório de Apontamentos (Etiquetas)</h2>
+        <button id="btn-fechar-relatorio" class="text-gray-500 hover:text-red-500 font-bold text-2xl leading-none">&times;</button>
+      </div>
+      
+      <div class="p-5 flex flex-col gap-4 overflow-y-auto">
+        <div class="flex flex-wrap items-end gap-4 bg-gray-100 p-4 rounded-lg">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Data Inicial</label>
+            <input type="date" id="filtro-data-inicio" class="px-3 py-2 border rounded bg-white focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Data Final</label>
+            <input type="date" id="filtro-data-fim" class="px-3 py-2 border rounded bg-white focus:outline-none focus:ring-2 focus:ring-purple-500 text-sm">
+          </div>
+          <button id="btn-buscar-relatorio" class="bg-purple-600 text-white px-5 py-2 rounded hover:bg-purple-700 font-bold transition text-sm">
+            <i class="fas fa-search mr-1"></i> Buscar Apontamentos
+          </button>
+        </div>
+
+        <p id="relatorio-status" class="text-sm font-semibold text-blue-600 hidden">Buscando dados no servidor...</p>
+
+        <div id="relatorio-resultados" class="hidden flex-col gap-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-blue-50 border border-blue-200 p-4 rounded text-center">
+              <h4 class="text-xs font-bold text-blue-800 uppercase">Unidades Totais no Período</h4>
+              <p id="rel-total-unidades" class="text-3xl font-black text-blue-600 mt-1">0</p>
+            </div>
+            <div class="bg-green-50 border border-green-200 p-4 rounded text-center">
+              <h4 class="text-xs font-bold text-green-800 uppercase">Etiquetas Geradas no Período</h4>
+              <p id="rel-total-etiquetas" class="text-3xl font-black text-green-600 mt-1">0</p>
+            </div>
+            <div class="bg-purple-50 border border-purple-200 p-4 rounded">
+              <h4 class="text-xs font-bold text-purple-800 uppercase mb-2">Ranking de Setores (Período)</h4>
+              <ul id="rel-setores" class="text-xs space-y-1 max-h-20 overflow-y-auto"></ul>
+            </div>
+          </div>
+
+          <h3 class="font-bold text-gray-700 border-b pb-2 mt-2 text-sm uppercase">Detalhamento dos Apontamentos</h3>
+          <div class="overflow-x-auto border rounded max-h-64">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-gray-100 text-gray-700 sticky top-0">
+                <tr>
+                  <th class="p-2 border-b">DATA / HORA</th>
+                  <th class="p-2 border-b">CÓDIGO</th>
+                  <th class="p-2 border-b">DESCRIÇÃO</th>
+                  <th class="p-2 border-b">QTD</th>
+                  <th class="p-2 border-b">ENDEREÇO</th>
+                </tr>
+              </thead>
+              <tbody id="relatorio-tabela-corpo"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: SELEÇÃO DE ENDEREÇO (RESERVA SUGERIDA + OUTROS ENDEREÇOS)    -->
+  <!-- ===================================================================== -->
+  <div id="modal-selecao-endereco" class="fixed inset-0 bg-black bg-opacity-60 hidden justify-center items-center z-50 p-4">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-3xl flex flex-col max-h-[88vh]">
+      <div class="flex justify-between items-center p-5 border-b bg-blue-900 text-white rounded-t-lg">
+        <div>
+          <h2 class="text-lg font-bold"><i class="fas fa-map-marked-alt text-blue-300 mr-2"></i>Seleção de Endereço para Etiqueta</h2>
+          <p class="text-xs text-blue-200 mt-0.5" id="modal-sel-end-subtitulo">Confirme a Reserva Sugerida pelo mapa ou escolha outro endereço disponível no estoque:</p>
+        </div>
+        <button id="btn-fechar-sel-end" class="text-blue-200 hover:text-white font-bold text-2xl leading-none">&times;</button>
+      </div>
+      
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+        <div class="bg-blue-50 border border-blue-200 rounded-lg p-3.5 text-xs flex flex-wrap justify-between items-center gap-3">
+          <div>
+            <span class="font-bold text-blue-900 uppercase block text-[10px]">Produto Selecionado</span>
+            <span id="sel-end-prod-info" class="font-extrabold text-gray-900 text-sm"></span>
+          </div>
+          <div class="flex items-center gap-4">
+            <div>
+              <span class="font-bold text-blue-900 uppercase block text-[10px]">Reserva Sugerida (Mapa)</span>
+              <span id="sel-end-sugerido-badge" class="font-mono font-bold text-blue-800 bg-white border border-blue-300 px-2 py-0.5 rounded inline-block mt-0.5"></span>
+            </div>
+            <div class="text-right">
+              <span class="font-bold text-blue-900 uppercase block text-[10px]">Qtd. a Separar</span>
+              <span id="sel-end-qtd-info" class="font-black text-blue-700 text-base"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Seção 1: Reserva Sugerida -->
+        <div>
+          <p class="text-xs font-extrabold text-blue-950 uppercase mb-2 flex items-center gap-1.5">
+            <i class="fas fa-star text-amber-500"></i> Endereço da Reserva Sugerida (Mapa de Ressuprimento)
+          </p>
+          <div id="box-reserva-sugerida" class="space-y-2"></div>
+        </div>
+
+        <!-- Seção 2: Outros Endereços Disponíveis -->
+        <div id="sec-outros-enderecos">
+          <p class="text-xs font-extrabold text-gray-700 uppercase mb-2 flex items-center gap-1.5 pt-2 border-t">
+            <i class="fas fa-warehouse text-gray-500"></i> Outros Endereços Disponíveis no Estoque
+          </p>
+          <div id="lista-outros-enderecos" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-t bg-gray-50 flex justify-between items-center rounded-b-lg">
+        <span class="text-[11px] text-gray-500"><i class="fas fa-info-circle mr-1"></i>Dica: Pressione <b>Enter</b> para confirmar rapidamente a Reserva Sugerida</span>
+        <button id="btn-cancelar-sel-end" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-1.5 px-4 rounded text-sm">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 6: ALTERAR LOTE / VALIDADE DA ETIQUETA NA LISTA                 -->
+  <!-- ===================================================================== -->
+  <div id="modal-editar-lote" class="fixed inset-0 bg-black bg-opacity-60 hidden justify-center items-center z-50 p-4">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-lg flex flex-col max-h-[85vh]">
+      <div class="flex justify-between items-center p-4 border-b bg-blue-900 text-white rounded-t-lg">
+        <div>
+          <h3 class="text-base font-bold"><i class="fas fa-edit text-blue-300 mr-2"></i>Alterar Lote da Etiqueta</h3>
+          <p class="text-xs text-blue-200 mt-0.5" id="edit-lote-subtitulo">Selecione outro lote disponível neste endereço ou informe manualmente:</p>
+        </div>
+        <button onclick="fecharModalEditarLote()" class="text-blue-200 hover:text-white font-bold text-2xl leading-none">&times;</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4">
+        <div class="bg-gray-50 border rounded-lg p-3 text-xs space-y-1">
+          <div><span class="font-bold text-gray-600">PRODUTO:</span> <span id="edit-lote-prod" class="font-bold text-gray-900"></span></div>
+          <div class="flex justify-between">
+            <span><span class="font-bold text-gray-600">ENDEREÇO:</span> <span id="edit-lote-end" class="font-mono font-bold text-blue-800"></span></span>
+            <span><span class="font-bold text-gray-600">QTD ETIQUETA:</span> <span id="edit-lote-qtd" class="font-bold text-blue-700"></span></span>
+          </div>
+          <div><span class="font-bold text-gray-600">LOTE ATUAL:</span> <span id="edit-lote-atual" class="font-mono font-bold text-amber-800"></span></div>
+        </div>
+
+        <!-- Opções de lotes no mesmo endereço -->
+        <div>
+          <p class="text-xs font-bold text-gray-700 uppercase mb-2">Lotes Disponíveis neste Endereço (Saldo de Estoque):</p>
+          <div id="edit-lote-opcoes" class="space-y-1.5 max-h-44 overflow-y-auto"></div>
+        </div>
+
+        <!-- Edição manual de Lote e Validade -->
+        <div class="border-t pt-3">
+          <p class="text-xs font-bold text-gray-700 uppercase mb-2">Ou Editar Lote / Validade Manualmente:</p>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-bold text-gray-600 uppercase mb-1">Novo Lote</label>
+              <input type="text" id="input-novo-lote" placeholder="Ex: L2409A" class="w-full px-3 py-1.5 border rounded text-xs font-mono uppercase focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-gray-600 uppercase mb-1">Validade (MM/AAAA)</label>
+              <input type="text" id="input-nova-validade" placeholder="Ex: 10/2028" class="w-full px-3 py-1.5 border rounded text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-4 py-3 border-t bg-gray-50 flex justify-end gap-2 rounded-b-lg">
+        <button onclick="fecharModalEditarLote()" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-1.5 px-4 rounded text-xs">Cancelar</button>
+        <button id="btn-salvar-edicao-lote" class="bg-blue-700 hover:bg-blue-800 text-white font-bold py-1.5 px-4 rounded text-xs shadow">
+          <i class="fas fa-check mr-1"></i> Salvar Alteração
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- SCRIPT UNIFICADO (INDEXEDDB CACHE + MAPA WMS + ETIQUETAS + PDF ZEBRA) -->
+  <!-- ===================================================================== -->
   <script type="module">
-    import { initializeApp } from "[https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js](https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js)";
-    import { getFirestore, collection, addDoc, getDocs, query, where, serverTimestamp } from "[https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js](https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js)";
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.5.2/firebase-app.js";
+    import { getFirestore, collection, addDoc, serverTimestamp, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.5.2/firebase-firestore.js";
 
     const firebaseConfig = {
-      apiKey: "SUA_API_KEY",
-      authDomain: "sistema-logistica-f03ef.firebaseapp.com",
-      projectId: "sistema-logistica-f03ef",
-      storageBucket: "sistema-logistica-f03ef.appspot.com",
-      messagingSenderId: "000000000000",
-      appId: "1:000000000000:web:000000000000"
+      apiKey: "AIzaSyCyURjYydkNxRRqP0CUMakqVWAXRVhqabM",
+      authDomain: "etiquetas-logistica.firebaseapp.com",
+      projectId: "etiquetas-logistica",
+      storageBucket: "etiquetas-logistica.firebasestorage.app",
+      messagingSenderId: "303494095912",
+      appId: "1:303494095912:web:5dd20d81f8081e6d9c011d"
     };
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
-    // -------------------------------------------------------------------------
-    // UTILITÁRIOS DE UI, NAVEGAÇÃO E GERADOR DE PDF TABULAR PADRONIZADO
-    // -------------------------------------------------------------------------
-    window.switchTab = (tabName) => {
-      ['mapa', 'etiquetas', 'atendimento'].forEach(t => {
-        const view = document.getElementById(`view-${t}`);
-        const btn = document.getElementById(`tab-btn-${t}`);
-        if (t === tabName) {
-          view.classList.remove('hidden');
-          btn.classList.add('tab-active');
-          btn.classList.remove('tab-inactive');
-        } else {
-          view.classList.add('hidden');
-          btn.classList.remove('tab-active');
-          btn.classList.add('tab-inactive');
-        }
-      });
-    };
 
-    function showGlobalAlert(msg, tipo = 'info') {
-      const el = document.getElementById('global-alert');
-      el.classList.remove('hidden', 'bg-red-100', 'text-red-800', 'bg-green-100', 'text-green-800', 'bg-blue-100', 'text-blue-800');
-      if (tipo === 'erro') el.classList.add('bg-red-100', 'text-red-800');
-      else if (tipo === 'sucesso') el.classList.add('bg-green-100', 'text-green-800');
-      else el.classList.add('bg-blue-100', 'text-blue-800');
+    // =========================================================================
+    // PERSISTÊNCIA LOCAL (INDEXEDDB) PARA MANTIMENTO DA ÚLTIMA IMPORTAÇÃO
+    // =========================================================================
+    const IDB_NAME = "WMS_Ressuprimento_Cache_DB";
+    const IDB_STORE = "planilhas_salvas";
 
-      el.innerHTML = `<span>${msg}</span><button onclick="this.parentElement.classList.add('hidden')" class="font-bold ml-3">&times;</button>`;
-    }
-
-    function gerarPDFRelatorioTabular({ titulo, subtitulo, colunas, linhas, nomeArquivo, rodapeResumo = "" }) {
-      const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const pageHeight = doc.internal.pageSize.getHeight();
-      const marginX = 10;
-      const usableWidth = pageWidth - marginX * 2;
-
-      const somaPesos = colunas.reduce((acc, c) => acc + c.peso, 0);
-      const colWidths = colunas.map(c => (c.peso / somaPesos) * usableWidth);
-
-      const dataHora = new Date().toLocaleString('pt-BR', {
-        day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
-      });
-
-      const desenharCabecalho = (pag) => {
-        doc.setFillColor(23, 37, 84);
-        doc.rect(marginX, 8, usableWidth, 14, "F");
-        doc.setFillColor(220, 38, 38);
-        doc.rect(marginX, 22, usableWidth, 1.2, "F");
-
-        doc.setTextColor(255, 255, 255);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(11);
-        doc.text(titulo.toUpperCase(), marginX + 3, 14);
-
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(8);
-        doc.text(subtitulo, marginX + 3, 19.5);
-        doc.text(`Emissão: ${dataHora}  |  Pág. ${pag}`, pageWidth - marginX - 3, 16.5, { align: "right" });
-
-        const headerY = 25.5;
-        const headerH = 7;
-        doc.setFillColor(229, 231, 235);
-        doc.rect(marginX, headerY, usableWidth, headerH, "F");
-        doc.setDrawColor(180, 185, 195);
-        doc.rect(marginX, headerY, usableWidth, headerH, "S");
-
-        doc.setTextColor(17, 24, 39);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(7.5);
-
-        let curX = marginX;
-        colunas.forEach((col, i) => {
-          const w = colWidths[i];
-          if (col.align === "right") {
-            doc.text(col.label, curX + w - 2, headerY + 4.8, { align: "right" });
-          } else if (col.align === "center") {
-            doc.text(col.label, curX + w / 2, headerY + 4.8, { align: "center" });
-          } else {
-            doc.text(col.label, curX + 2, headerY + 4.8);
-          }
-          curX += w;
-        });
-
-        return headerY + headerH;
-      };
-
-      let pagina = 1;
-      let y = desenharCabecalho(pagina);
-
-      linhas.forEach((rowObj, rowIndex) => {
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(7.5);
-
-        let maxLines = 1;
-        const cellLines = colunas.map((col, i) => {
-          const rawText = String(rowObj[col.key] ?? "-");
-          const w = colWidths[i] - 3;
-          const wrapped = doc.splitTextToSize(rawText, Math.max(w, 8));
-          if (wrapped.length > maxLines) maxLines = wrapped.length;
-          return wrapped;
-        });
-
-        const rowH = Math.max(6.2, maxLines * 3.6 + 2.4);
-
-        if (y + rowH > pageHeight - 14) {
-          doc.addPage();
-          pagina++;
-          y = desenharCabecalho(pagina);
-        }
-
-        if (rowIndex % 2 === 1) {
-          doc.setFillColor(248, 250, 252);
-          doc.rect(marginX, y, usableWidth, rowH, "F");
-        }
-        doc.setDrawColor(226, 232, 240);
-        doc.line(marginX, y + rowH, marginX + usableWidth, y + rowH);
-
-        let curX = marginX;
-        colunas.forEach((col, i) => {
-          const w = colWidths[i];
-          const linesTxt = cellLines[i];
-          doc.setFont("helvetica", col.bold ? "bold" : "normal");
-          doc.setTextColor(31, 41, 55);
-
-          linesTxt.forEach((lineStr, lineIdx) => {
-            const textY = y + 4.2 + lineIdx * 3.6;
-            if (col.align === "right") {
-              doc.text(lineStr, curX + w - 2, textY, { align: "right" });
-            } else if (col.align === "center") {
-              doc.text(lineStr, curX + w / 2, textY, { align: "center" });
-            } else {
-              doc.text(lineStr, curX + 2, textY);
-            }
-          });
-          curX += w;
-        });
-
-        y += rowH;
-      });
-
-      if (rodapeResumo) {
-        if (y + 10 > pageHeight - 8) {
-          doc.addPage();
-          pagina++;
-          y = desenharCabecalho(pagina);
-        }
-        y += 2;
-        doc.setFillColor(239, 246, 255);
-        doc.setDrawColor(147, 197, 253);
-        doc.rect(marginX, y, usableWidth, 7.5, "FD");
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(8);
-        doc.setTextColor(30, 58, 138);
-        doc.text(rodapeResumo, marginX + 3, y + 5);
-      }
-
-      doc.save(nomeArquivo);
-    }
-
-    // -------------------------------------------------------------------------
-    // INDEXEDDB PARA CACHE LOCAL DAS PLANILHAS
-    // -------------------------------------------------------------------------
-    const DB_NAME = "WmsRessuprimentoCacheDB";
-    const STORE_NAME = "planilhas";
-
-    function abrirDB() {
+    function openCacheDB() {
       return new Promise((resolve, reject) => {
-        const req = indexedDB.open(DB_NAME, 1);
+        const req = indexedDB.open(IDB_NAME, 1);
         req.onupgradeneeded = (e) => {
-          const dbInst = e.target.result;
-          if (!dbInst.objectStoreNames.contains(STORE_NAME)) {
-            dbInst.createObjectStore(STORE_NAME);
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(IDB_STORE)) {
+            database.createObjectStore(IDB_STORE);
           }
         };
         req.onsuccess = () => resolve(req.result);
@@ -899,58 +897,103 @@
       });
     }
 
-    async function salvarCachePlanilha(chave, valor) {
+    async function salvarCachePlanilha(chave, payload) {
       try {
-        const dbInst = await abrirDB();
-        const tx = dbInst.transaction(STORE_NAME, "readwrite");
-        tx.objectStore(STORE_NAME).put(valor, chave);
+        const database = await openCacheDB();
+        return new Promise((resolve, reject) => {
+          const tx = database.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).put(payload, chave);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+        });
       } catch (e) {
-        console.warn("Erro ao gravar IndexedDB:", e);
+        console.warn("Não foi possível salvar no IndexedDB:", e);
       }
     }
 
     async function lerCachePlanilha(chave) {
       try {
-        const dbInst = await abrirDB();
-        return new Promise((resolve) => {
-          const tx = dbInst.transaction(STORE_NAME, "readonly");
-          const req = tx.objectStore(STORE_NAME).get(chave);
+        const database = await openCacheDB();
+        return new Promise((resolve, reject) => {
+          const tx = database.transaction(IDB_STORE, "readonly");
+          const req = tx.objectStore(IDB_STORE).get(chave);
           req.onsuccess = () => resolve(req.result || null);
-          req.onerror = () => resolve(null);
+          req.onerror = () => reject(req.error);
         });
       } catch (e) {
+        console.warn("Erro ao ler IndexedDB:", e);
         return null;
       }
     }
 
     async function limparTodoCache() {
       try {
-        const dbInst = await abrirDB();
-        const tx = dbInst.transaction(STORE_NAME, "readwrite");
-        tx.objectStore(STORE_NAME).clear();
+        const database = await openCacheDB();
+        return new Promise((resolve, reject) => {
+          const tx = database.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).clear();
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+        });
       } catch (e) {
         console.warn(e);
       }
     }
 
     // -------------------------------------------------------------------------
-    // LEITURA E NORMALIZAÇÃO DE EXCEL
+    // CONTROLE DE ABAS
     // -------------------------------------------------------------------------
-    const normalizarChave = (str) => {
-      return String(str || '')
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toUpperCase()
-        .trim();
+    window.switchTab = (tabName) => {
+      const tabs = ['mapa', 'atendimento', 'etiquetas'];
+      const activeClass = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 bg-blue-600 text-white shadow";
+      const inactiveClass = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-blue-200 hover:text-white";
+
+      tabs.forEach(t => {
+        const viewEl = document.getElementById(`view-${t}`);
+        const btnEl = document.getElementById(`tab-btn-${t}`);
+        if (viewEl && btnEl) {
+          if (t === tabName) {
+            viewEl.classList.remove('hidden');
+            btnEl.className = activeClass;
+          } else {
+            viewEl.classList.add('hidden');
+            btnEl.className = inactiveClass;
+          }
+        }
+      });
     };
 
-    const parseNum = (val) => {
-      if (typeof val === 'number') return isNaN(val) ? 0 : val;
-      if (!val) return 0;
-      const cleaned = String(val).replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, '');
-      const num = parseFloat(cleaned);
+    // -------------------------------------------------------------------------
+    // UTILITÁRIOS GLOBAIS
+    // -------------------------------------------------------------------------
+    function showGlobalAlert(msg, type = 'info') {
+      const container = document.getElementById('global-alert');
+      const box = document.getElementById('global-alert-box');
+      const text = document.getElementById('global-alert-text');
+      
+      text.textContent = msg;
+      container.classList.remove('hidden');
+      
+      if (type === 'erro') {
+        box.className = "p-3 rounded-lg font-semibold text-sm shadow-sm flex justify-between items-center bg-red-100 text-red-800 border border-red-300";
+      } else if (type === 'sucesso') {
+        box.className = "p-3 rounded-lg font-semibold text-sm shadow-sm flex justify-between items-center bg-green-100 text-green-800 border border-green-300";
+      } else {
+        box.className = "p-3 rounded-lg font-semibold text-sm shadow-sm flex justify-between items-center bg-blue-100 text-blue-800 border border-blue-300";
+      }
+
+      setTimeout(() => { container.classList.add('hidden'); }, 7000);
+    }
+
+    const normalizarChave = (chave) => chave ? chave.toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase() : '';
+
+    function parseNum(val) {
+      if (val === null || val === undefined || val === '') return 0;
+      if (typeof val === 'number') return val;
+      let str = val.toString().replace(/\./g, '').replace(',', '.');
+      let num = parseFloat(str);
       return isNaN(num) ? 0 : num;
-    };
+    }
 
     const formatarValidade = (dataVal) => {
       if (!dataVal) return "N/D";
@@ -966,6 +1009,7 @@
       return val;
     };
 
+    // Leitura híbrida unificada (preserva datas nativas E texto formatado para Lote/Cód Localizador)
     function lerPlanilhaUnificada(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -982,6 +1026,8 @@
               if (rawVal === undefined || rawVal === null || rawVal === "") {
                 return fmtVal !== undefined && fmtVal !== null ? String(fmtVal).trim() : "";
               }
+              // Se o Excel converteu um número inteiro em Date por causa da formatação da célula,
+              // reconverte o Date de volta para o serial numérico inteiro do Excel!
               if (rawVal instanceof Date && !isNaN(rawVal.getTime())) {
                 const excelEpoch = Date.UTC(1899, 11, 30);
                 const serial = Math.round((rawVal.getTime() - excelEpoch) / 86400000);
@@ -992,6 +1038,7 @@
               }
               const sFmt = fmtVal !== undefined && fmtVal !== null ? String(fmtVal).trim() : "";
               const sRaw = String(rawVal).trim();
+              // Se o texto formatado virou data (ex: 12/05/2592) mas o valor bruto não tem barra, usa o bruto
               if (/[\/]/.test(sFmt) && !/[\/]/.test(sRaw)) {
                 return sRaw;
               }
@@ -1022,6 +1069,7 @@
       });
     }
 
+    // Feedback visual nos inputs de arquivo
     document.getElementById('global-file-ressup').addEventListener('change', (e) => {
       const badge = document.getElementById('badge-ressup');
       if (e.target.files.length > 0) {
@@ -1047,20 +1095,23 @@
     });
 
     // -------------------------------------------------------------------------
-    // PROCESSAMENTO UNIFICADO DAS PLANILHAS
+    // PROCESSAMENTO UNIFICADO DAS PLANILHAS (COM SUPORTE A CACHE PARCIAL/TOTAL)
     // -------------------------------------------------------------------------
     let ressuprimentoGlobal = [];
-    let saldoBrutoGlobal = [];
     let estoquePorEndereco = {};
     let etiquetasExportar = [];
 
     function aplicarBasesNosModulos(dataRes, dataSaldo, dataEstoqueAtual, metaRes, metaSaldo, metaEstoqueAtual, origemMensagem) {
       ressuprimentoGlobal = dataRes;
-      saldoBrutoGlobal = dataSaldo;
       const baseEstAtual = Array.isArray(dataEstoqueAtual) ? dataEstoqueAtual : [];
 
+      // 1. Alimenta o Mapa de Atendimento (Aba 1)
       processarMapaAtendimento(dataRes, dataSaldo);
+
+      // 2. Alimenta a Aba Atendimento (Consolidação de Setores & Percentuais com fallback Estoque Atual)
       processarAbaAtendimento(dataRes, dataSaldo, baseEstAtual);
+
+      // 3. Alimenta o Controle de Lotes para Etiquetas (Aba 2)
       prepararEstoqueEtiquetas(dataSaldo);
 
       document.getElementById('badge-ressup').textContent = `${dataRes.length} linhas`;
@@ -1088,9 +1139,8 @@
       statusEl.className = "text-xs font-bold text-green-700 mr-1";
     }
 
+    // Carregar automaticamente a última importação salva ao abrir a página
     window.addEventListener('DOMContentLoaded', async () => {
-      inicializarControleLotesEtiqueta();
-
       const cacheRes = await lerCachePlanilha("ultima_ressup");
       const cacheSaldo = await lerCachePlanilha("ultimo_saldo");
       const cacheEstAtual = await lerCachePlanilha("ultimo_estoque_atual");
@@ -1211,7 +1261,7 @@
     });
 
     // =========================================================================
-    // MÓDULO 1: LÓGICA DO MAPA DE PENDÊNCIAS
+    // MÓDULO 1: LÓGICA DO MAPA DE ATENDIMENTO
     // =========================================================================
     let produtosSomenteOrigem = [];
     let produtosOutrosEnds = [];
@@ -1221,27 +1271,7 @@
     let chartStatusInstance = null;
     let chartPerformanceInstance = null;
 
-    function isProdutoExcecaoPickingReserva(descricao = '') {
-      if (!descricao) return false;
-      const descNorm = descricao
-        .toString()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toUpperCase()
-        .trim();
-
-      return (
-        descNorm.includes('PROT DE COLCHAO') ||
-        descNorm.includes('PROTETOR DE COLCHAO') ||
-        descNorm.includes('PROT COLCHAO') ||
-        descNorm.includes('ROUPA INT') ||
-        descNorm.includes('FRALD') ||
-        descNorm.includes('ABS')
-      );
-    }
-
-    function isPickingReserva(endereco, tipoLocalizador = '', descricao = '') {
-      if (isProdutoExcecaoPickingReserva(descricao)) return false;
+    function isPickingReserva(endereco, tipoLocalizador = '') {
       if (tipoLocalizador.toUpperCase().includes('PICKING RESERVA')) return true;
       if (!endereco) return false;
       
@@ -1275,7 +1305,6 @@
         if (r['PRODUTO'] && r['LOCALIZADOR']) {
           saldoDB.push({
             produto: parseNum(r['PRODUTO']),
-            descricao: (r['DESCRICAO'] || '').toString().trim(),
             endereco: r['LOCALIZADOR'].toString().trim().toUpperCase(),
             tipo: (r['TIPO LOCALIZADOR'] || '').toString().trim().toUpperCase(),
             saldo: parseNum(r['SALDO'])
@@ -1286,7 +1315,7 @@
       let saldoAgrupado = {};
       saldoDB.forEach(s => {
         let key = `${s.produto}_${s.endereco}`;
-        if(!saldoAgrupado[key]) saldoAgrupado[key] = { produto: s.produto, descricao: s.descricao, endereco: s.endereco, tipo: s.tipo, saldo: 0 };
+        if(!saldoAgrupado[key]) saldoAgrupado[key] = { produto: s.produto, endereco: s.endereco, tipo: s.tipo, saldo: 0 };
         saldoAgrupado[key].saldo += s.saldo;
       });
       let saldoConsolidado = Object.values(saldoAgrupado);
@@ -1319,13 +1348,13 @@
         let saldosProd = saldoConsolidado.filter(s => s.produto === prod);
         let origemNoSaldo = saldosProd.find(s => s.endereco === origem);
         let tipoOrigem = origemNoSaldo ? origemNoSaldo.tipo : '';
-        let isOrigemPickingRes = isPickingReserva(origem, tipoOrigem, desc);
+        let isOrigemPickingRes = isPickingReserva(origem, tipoOrigem);
 
         let outrosEnds = saldosProd.filter(s => 
           s.tipo === "CAIXA FECHADA ( RESERVA )" && 
           s.endereco !== origem && 
           s.saldo > 0 &&
-          !isPickingReserva(s.endereco, s.tipo, desc)
+          !isPickingReserva(s.endereco, s.tipo)
         );
 
         let saldoNegativoLocais = saldosProd.filter(s => (s.tipo.includes("PICKING") || s.tipo.includes("SEPARACAO")) && s.saldo < 0)
@@ -1469,7 +1498,6 @@
       currentModalType = '';
     };
 
-    // Exportar Excel do Modal do Mapa de Pendências
     document.getElementById('btn-wms-export').addEventListener('click', () => {
       if (!currentModalType) return;
       let dataToExport = [];
@@ -1500,156 +1528,12 @@
       window.XLSX.writeFile(wb, filename);
     });
 
-    // Exportar PDF do Modal do Mapa de Pendências
-    document.getElementById('btn-wms-export-pdf').addEventListener('click', () => {
-      if (!currentModalType) return;
-      const tituloModal = document.getElementById('modal-wms-title').textContent;
-      let colunas = [];
-      let linhas = [];
-      let totalPendente = 0;
-
-      if (currentModalType === 'somente_origem' || currentModalType === 'picking_reserva') {
-        const lista = currentModalType === 'somente_origem' ? produtosSomenteOrigem : produtosPickingRes;
-        if (lista.length === 0) return showGlobalAlert("Não há dados para exportar em PDF.", "erro");
-
-        colunas = [
-          { key: 'romaneio', label: 'Romaneio', peso: 12 },
-          { key: 'produto', label: 'Produto', peso: 11, bold: true },
-          { key: 'descricao', label: 'Descrição', peso: 47 },
-          { key: 'origem', label: 'Endereço Origem', peso: 18, bold: true },
-          { key: 'qtd', label: 'Qtd. Pend.', peso: 12, align: 'right', bold: true }
-        ];
-
-        linhas = lista.map(item => {
-          totalPendente += item.qtd;
-          return {
-            romaneio: item.romaneio,
-            produto: item.produto,
-            descricao: item.descricao,
-            origem: item.origem,
-            qtd: item.qtd.toLocaleString('pt-BR')
-          };
-        });
-      } else if (currentModalType === 'outros') {
-        if (produtosOutrosEnds.length === 0) return showGlobalAlert("Não há dados para exportar em PDF.", "erro");
-
-        colunas = [
-          { key: 'romaneio', label: 'Romaneio', peso: 10 },
-          { key: 'produto', label: 'Produto', peso: 9, bold: true },
-          { key: 'descricao', label: 'Descrição', peso: 32 },
-          { key: 'origem', label: 'End. Origem', peso: 14 },
-          { key: 'qtd', label: 'Pend.', peso: 8, align: 'right', bold: true },
-          { key: 'opcoes', label: 'Opções Disponíveis na Reserva', peso: 27, bold: true }
-        ];
-
-        linhas = produtosOutrosEnds.map(item => {
-          totalPendente += item.qtd;
-          return {
-            romaneio: item.romaneio,
-            produto: item.produto,
-            descricao: item.descricao,
-            origem: item.origem,
-            qtd: item.qtd.toLocaleString('pt-BR'),
-            opcoes: item.altEnds.map(a => `${a.endereco} (${a.qtd} un)`).join('  |  ')
-          };
-        });
-      } else if (currentModalType === 'negativo') {
-        if (produtosSaldoNegativo.length === 0) return showGlobalAlert("Não há dados para exportar em PDF.", "erro");
-
-        colunas = [
-          { key: 'romaneio', label: 'Romaneio', peso: 10 },
-          { key: 'produto', label: 'Produto', peso: 9, bold: true },
-          { key: 'descricao', label: 'Descrição', peso: 32 },
-          { key: 'origem', label: 'End. Origem', peso: 14 },
-          { key: 'qtd', label: 'Pend.', peso: 8, align: 'right', bold: true },
-          { key: 'negativos', label: 'Saldos Negativos (Picking)', peso: 27, bold: true }
-        ];
-
-        linhas = produtosSaldoNegativo.map(item => {
-          totalPendente += item.qtd;
-          return {
-            romaneio: item.romaneio,
-            produto: item.produto,
-            descricao: item.descricao,
-            origem: item.origem,
-            qtd: item.qtd.toLocaleString('pt-BR'),
-            negativos: item.locaisNegativos.map(a => `${a.endereco} (${a.qtd})`).join('  |  ')
-          };
-        });
-      }
-
-      gerarPDFRelatorioTabular({
-        titulo: tituloModal,
-        subtitulo: `Relatório Operacional WMS • ${linhas.length} itens listados`,
-        colunas,
-        linhas,
-        nomeArquivo: `Relatorio_${currentModalType}.pdf`,
-        rodapeResumo: `TOTAL DE ITENS: ${linhas.length}   |   QUANTIDADE TOTAL PENDENTE: ${totalPendente.toLocaleString('pt-BR')} unidades`
-      });
-    });
-
     // =========================================================================
-    // MÓDULO 2: CONTROLE DE LOTES / SESSÕES ISOLADAS POR OPERADOR + ETIQUETAS
+    // MÓDULO 2: LÓGICA DO GERADOR DE ETIQUETAS, PDF ZEBRA & FIREBASE
     // =========================================================================
-    const STORAGE_KEY_OPERADOR = "wms_etiquetas_operador_v1";
-    const STORAGE_KEY_LOTES_MAP = "wms_etiquetas_lotes_isolados_v2";
-    const STORAGE_KEY_LOTE_ATIVO = "wms_etiquetas_lote_ativo_v2";
-
-    let operadorAtual = "OPERADOR";
-    let loteSessaoAtivoId = "";
-    let lotesSessaoMap = {};
-
-    function gerarIdNovoLote(operadorNome) {
-      const now = new Date();
-      const dd = String(now.getDate()).padStart(2, '0');
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const hh = String(now.getHours()).padStart(2, '0');
-      const min = String(now.getMinutes()).padStart(2, '0');
-      const rand = Math.floor(100 + Math.random() * 900);
-      const opClean = (operadorNome || "OP").replace(/[^A-Z0-9]/gi, "").substring(0, 10).toUpperCase() || "OP";
-      return `LOTE-${dd}${mm}-${hh}${min}-${opClean}-${rand}`;
-    }
-
-    function persistirLotesSessao() {
-      try {
-        if (loteSessaoAtivoId && lotesSessaoMap[loteSessaoAtivoId]) {
-          lotesSessaoMap[loteSessaoAtivoId].itens = etiquetasExportar;
-          lotesSessaoMap[loteSessaoAtivoId].operador = operadorAtual;
-        }
-        localStorage.setItem(STORAGE_KEY_OPERADOR, operadorAtual);
-        localStorage.setItem(STORAGE_KEY_LOTES_MAP, JSON.stringify(lotesSessaoMap));
-        localStorage.setItem(STORAGE_KEY_LOTE_ATIVO, loteSessaoAtivoId);
-      } catch (e) {
-        console.warn("Erro ao salvar lotes de sessão no localStorage:", e);
-      }
-    }
-
-    function renderizarSeletorLotesSessao() {
-      const select = document.getElementById('select-lote-sessao');
-      if (!select) return;
-      select.innerHTML = '';
-
-      const lotesArr = Object.values(lotesSessaoMap);
-      lotesArr.forEach(lote => {
-        const opt = document.createElement('option');
-        opt.value = lote.id;
-        const qtdItens = Array.isArray(lote.itens) ? lote.itens.length : 0;
-        const qtdUn = Array.isArray(lote.itens) ? lote.itens.reduce((a, c) => a + (c.QTD || 0), 0) : 0;
-        opt.textContent = `${lote.id}  |  Op: ${lote.operador}  (${qtdItens} etiq. / ${qtdUn} un.)`;
-        if (lote.id === loteSessaoAtivoId) opt.selected = true;
-        select.appendChild(opt);
-      });
-
-      const badgeAtivo = document.getElementById('badge-lote-ativo-info');
-      const tagTabela = document.getElementById('tabela-lote-tag');
-      if (badgeAtivo) badgeAtivo.textContent = loteSessaoAtivoId;
-      if (tagTabela) tagTabela.textContent = loteSessaoAtivoId;
-    }
-
-    function sincronizarSaldosComLoteAtivo() {
-      if (!saldoBrutoGlobal || saldoBrutoGlobal.length === 0) return;
+    function prepararEstoqueEtiquetas(normSaldo) {
       estoquePorEndereco = {};
-      saldoBrutoGlobal.forEach(item => {
+      normSaldo.forEach(item => {
         const codigo = String(item["PRODUTO"]).trim();
         const endereco = String(item["LOCALIZADOR"]).trim().toUpperCase();
         const saldo = parseNum(item["SALDO"]);
@@ -1666,129 +1550,10 @@
         }
       });
 
-      etiquetasExportar.forEach(item => {
-        const lotesNoEnd = estoquePorEndereco[item._chaveSaldo] || [];
-        const loteObj = lotesNoEnd.find(l => l.lote === item._lote && l.validade === item._validade);
-        if (loteObj) {
-          loteObj.saldoAtual = Math.max(0, loteObj.saldoAtual - item.QTD);
-        }
-      });
-    }
-
-    function ativarLoteSessao(loteId) {
-      if (!lotesSessaoMap[loteId]) return;
-      loteSessaoAtivoId = loteId;
-      const loteObj = lotesSessaoMap[loteId];
-      etiquetasExportar = Array.isArray(loteObj.itens) ? loteObj.itens : [];
-      if (loteObj.operador) {
-        operadorAtual = loteObj.operador;
-        document.getElementById('input-operador-etiqueta').value = operadorAtual;
-      }
-      sincronizarSaldosComLoteAtivo();
-      renderizarSeletorLotesSessao();
-      atualizarTabelaEtiquetas();
-      persistirLotesSessao();
-    }
-
-    function inicializarControleLotesEtiqueta() {
-      const savedOp = localStorage.getItem(STORAGE_KEY_OPERADOR);
-      operadorAtual = savedOp && savedOp.trim() ? savedOp.trim().toUpperCase() : "OPERADOR";
-      const inputOp = document.getElementById('input-operador-etiqueta');
-      if (inputOp) inputOp.value = operadorAtual;
-
-      try {
-        const rawMap = localStorage.getItem(STORAGE_KEY_LOTES_MAP);
-        lotesSessaoMap = rawMap ? JSON.parse(rawMap) : {};
-      } catch (e) {
-        lotesSessaoMap = {};
-      }
-
-      const savedAtivo = localStorage.getItem(STORAGE_KEY_LOTE_ATIVO);
-      if (savedAtivo && lotesSessaoMap[savedAtivo]) {
-        loteSessaoAtivoId = savedAtivo;
-      } else if (Object.keys(lotesSessaoMap).length > 0) {
-        loteSessaoAtivoId = Object.keys(lotesSessaoMap)[0];
-      } else {
-        const novoId = gerarIdNovoLote(operadorAtual);
-        lotesSessaoMap[novoId] = {
-          id: novoId,
-          operador: operadorAtual,
-          criadoEm: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-          itens: []
-        };
-        loteSessaoAtivoId = novoId;
-      }
-
-      etiquetasExportar = lotesSessaoMap[loteSessaoAtivoId].itens || [];
-      renderizarSeletorLotesSessao();
-      atualizarTabelaEtiquetas();
-      persistirLotesSessao();
-    }
-
-    document.getElementById('input-operador-etiqueta').addEventListener('change', (e) => {
-      const val = e.target.value.trim().toUpperCase();
-      operadorAtual = val || "OPERADOR";
-      e.target.value = operadorAtual;
-      if (loteSessaoAtivoId && lotesSessaoMap[loteSessaoAtivoId]) {
-        lotesSessaoMap[loteSessaoAtivoId].operador = operadorAtual;
-      }
-      renderizarSeletorLotesSessao();
-      persistirLotesSessao();
-    });
-
-    document.getElementById('select-lote-sessao').addEventListener('change', (e) => {
-      const novoId = e.target.value;
-      if (novoId && lotesSessaoMap[novoId]) {
-        ativarLoteSessao(novoId);
-        showGlobalAlert(`Alternado para o lote isolado: ${novoId}`, "info");
-      }
-    });
-
-    document.getElementById('btn-novo-lote-sessao').addEventListener('click', () => {
-      const opInput = document.getElementById('input-operador-etiqueta').value.trim().toUpperCase() || operadorAtual;
-      operadorAtual = opInput;
-      const novoId = gerarIdNovoLote(operadorAtual);
-      lotesSessaoMap[novoId] = {
-        id: novoId,
-        operador: operadorAtual,
-        criadoEm: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-        itens: []
-      };
-      ativarLoteSessao(novoId);
-      showGlobalAlert(`Novo lote isolado aberto: ${novoId}`, "sucesso");
-    });
-
-    document.getElementById('btn-excluir-lote-sessao').addEventListener('click', () => {
-      const keys = Object.keys(lotesSessaoMap);
-      if (keys.length <= 1) {
-        delete lotesSessaoMap[loteSessaoAtivoId];
-        const novoId = gerarIdNovoLote(operadorAtual);
-        lotesSessaoMap[novoId] = {
-          id: novoId,
-          operador: operadorAtual,
-          criadoEm: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-          itens: []
-        };
-        ativarLoteSessao(novoId);
-        showGlobalAlert(`Lote encerrado e novo lote limpo iniciado (${novoId}).`, "info");
-        return;
-      }
-
-      const loteRemovido = loteSessaoAtivoId;
-      delete lotesSessaoMap[loteRemovido];
-      const proximoId = Object.keys(lotesSessaoMap)[0];
-      ativarLoteSessao(proximoId);
-      showGlobalAlert(`Lote ${loteRemovido} encerrado e removido.`, "info");
-    });
-
-    function prepararEstoqueEtiquetas(normSaldo) {
-      sincronizarSaldosComLoteAtivo();
-
       if (ressuprimentoGlobal.length > 0 && Object.keys(estoquePorEndereco).length > 0) {
         document.getElementById('input-codigo').disabled = false;
         document.getElementById('input-qtd').disabled = false;
         document.getElementById('btn-adicionar').disabled = false;
-        atualizarTabelaEtiquetas();
       }
     }
 
@@ -1910,6 +1675,7 @@
         if (ok) fecharModalSelecaoEndereco();
       };
 
+      // Localiza a opção da Reserva Sugerida (mesmo se estiver sem saldo suficiente, para alertar visualmente)
       let optSugerida = null;
       const outrasOpcoes = [];
 
@@ -1958,6 +1724,7 @@
     document.getElementById('btn-fechar-sel-end').addEventListener('click', fecharModalSelecaoEndereco);
     document.getElementById('btn-cancelar-sel-end').addEventListener('click', fecharModalSelecaoEndereco);
 
+    // Atalho Enter quando o modal de seleção de endereço estiver aberto para confirmar a Reserva Sugerida
     document.addEventListener('keydown', (e) => {
       const modalSel = document.getElementById('modal-selecao-endereco');
       if (e.key === 'Enter' && modalSel && !modalSel.classList.contains('hidden') && sugestaoConfirmarEnter) {
@@ -1983,6 +1750,7 @@
 
       if (qtdSolicitada <= 0) return showGlobalAlert(`A quantidade para o código ${codigoInput} deve ser maior que zero.`, "erro");
 
+      // Busca TODOS os endereços com saldo positivo para este produto
       const prefixo = `${codigoInput}-`;
       const opcoesEnderecos = [];
 
@@ -2007,6 +1775,7 @@
         return showGlobalAlert(`O código ${codigoInput} não possui saldo positivo em nenhum endereço da planilha de Saldo de Estoque.`, "erro");
       }
 
+      // Ordena: Reserva Sugerida primeiro, depois maior saldo
       opcoesEnderecos.sort((a, b) => {
         if (a.endereco === enderecoRessup) return -1;
         if (b.endereco === enderecoRessup) return 1;
@@ -2049,7 +1818,7 @@
       document.getElementById('btn-limpar').disabled = isEmpty;
       document.getElementById('btn-somente-pdf').disabled = isEmpty;
 
-      if (isEmpty) tbody.innerHTML = '<tr><td colspan="9" class="p-6 text-center text-gray-500 italic">Nenhum produto adicionado a este lote.</td></tr>';
+      if (isEmpty) tbody.innerHTML = '<tr><td colspan="9" class="p-6 text-center text-gray-500 italic">Nenhum produto adicionado à lista.</td></tr>';
       else etiquetasExportar.forEach((item, index) => {
         tbody.innerHTML += `<tr class="border-b hover:bg-gray-50 bg-white">
           <td class="p-3 text-xs font-semibold text-gray-600">${item.ROMANEIO || '-'}</td>
@@ -2068,11 +1837,6 @@
           </td>
           <td class="p-3 text-xs">${item.VALIDADE}</td>
           <td class="p-3 text-center"><button onclick="removerItemEtiqueta(${index})" title="Remover etiqueta" class="text-red-500 hover:text-red-700 font-bold px-2">X</button></td></tr>`;
-      });
-      atualizarDashboardEtiquetas();
-      persistirLotesSessao();
-      renderizarSeletorLotesSessao();
-    };
 
     let indexEditandoLote = null;
 
@@ -2122,6 +1886,7 @@
 
           if (suficiente && !isMesmoLote) {
             btn.addEventListener('click', () => {
+              // Devolve saldo ao lote anterior e desconta do novo lote selecionado
               const loteAnterior = lotesNoEnd.find(x => x.lote === item._lote && x.validade === item._validade);
               if (loteAnterior) loteAnterior.saldoAtual += item.QTD;
 
@@ -2174,6 +1939,9 @@
       atualizarTabelaEtiquetas();
       showGlobalAlert(`Lote alterado manualmente para ${novoLote}!`, "sucesso");
     });
+      });
+      atualizarDashboardEtiquetas();
+    };
 
     document.getElementById('btn-limpar').addEventListener('click', () => {
       etiquetasExportar.forEach(item => {
@@ -2182,11 +1950,11 @@
       });
       etiquetasExportar = [];
       atualizarTabelaEtiquetas();
-      showGlobalAlert(`Itens do lote ${loteSessaoAtivoId} limpos e saldos restaurados.`, "info");
+      showGlobalAlert("Lista de etiquetas limpa e saldos restaurados.", "info");
     });
 
     // =========================================================================
-    // GERADOR DE PDF PARA BIPAGEM NA ZEBRA (COM OPERADOR E LOTE DE SESSÃO)
+    // GERADOR DE PDF PARA BIPAGEM NA ZEBRA (ROMANEIO E CÓD. LOCALIZADOR EM BARRAS)
     // =========================================================================
     function gerarBarcodeDataURL(valor) {
       const cleanVal = String(valor || "").trim();
@@ -2195,10 +1963,10 @@
         const canvas = document.createElement("canvas");
         window.JsBarcode(canvas, cleanVal, {
           format: "CODE128",
-          width: 2.2,
-          height: 36,
-          displayValue: false,
-          margin: 4,
+          width: 2.2,         // Barras nítidas e compactas na medida certa
+          height: 36,         // Altura ideal para leitura rápida sem ficar gigante
+          displayValue: false,// Texto será desenhado limpo pelo jsPDF logo abaixo
+          margin: 4,          // Quiet zone (zona de silêncio) lateral para o leitor Zebra não falhar
           background: "#ffffff",
           lineColor: "#000000"
         });
@@ -2219,72 +1987,83 @@
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
 
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const pageHeight = doc.internal.pageSize.getHeight();
+      const pageWidth = doc.internal.pageSize.getWidth();   // 210mm
+      const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
       const marginX = 12;
-      const contentWidth = pageWidth - marginX * 2;
+      const contentWidth = pageWidth - marginX * 2;         // 186mm
 
       const dataHoraEmissao = new Date().toLocaleString('pt-BR', {
         day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
       });
 
       const desenharCabecalhoPagina = (numPagina) => {
-        doc.setFillColor(30, 58, 138);
-        doc.rect(marginX, 10, contentWidth, 12, "F");
+        doc.setFillColor(30, 58, 138); // Azul escuro institucional
+        doc.rect(marginX, 10, contentWidth, 10, "F");
         doc.setTextColor(255, 255, 255);
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(9.5);
-        doc.text(`WMS RESSUPRIMENTO - FOLHA DE BIPAGEM (ZEBRA)`, marginX + 3, 15.2);
+        doc.setFontSize(10);
+        doc.text("WMS RESSUPRIMENTO - FOLHA DE BIPAGEM (ZEBRA)", marginX + 3, 16.5);
 
         doc.setFont("helvetica", "normal");
-        doc.setFontSize(7.5);
-        doc.text(`Operador: ${operadorAtual}  |  Sessão: ${loteSessaoAtivoId}`, marginX + 3, 19.8);
-        doc.text(`Emissão: ${dataHoraEmissao}  |  Pág. ${numPagina}`, pageWidth - marginX - 3, 17.5, { align: "right" });
+        doc.setFontSize(8);
+        doc.text(`Emissão: ${dataHoraEmissao}  |  Pág. ${numPagina}`, pageWidth - marginX - 3, 16.5, { align: "right" });
         doc.setTextColor(0, 0, 0);
       };
 
       let paginaAtual = 1;
       desenharCabecalhoPagina(paginaAtual);
 
-      let cursorY = 26;
+      let cursorY = 24;
+      // Altura de cada bloco de produto (36mm) + espaçamento vertical generoso entre itens (8mm) = 44mm
+      // Cabem ~6 itens por folha A4 com folga total entre os códigos de barra de cima e de baixo!
       const cardHeight = 35;
       const gapEntreItens = 8;
 
-      listaItens.forEach((item) => {
+      listaItens.forEach((item, idx) => {
+        // Verifica se cabe na folha atual; se não couber, quebra página
         if (cursorY + cardHeight > pageHeight - 12) {
           doc.addPage();
           paginaAtual++;
           desenharCabecalhoPagina(paginaAtual);
-          cursorY = 26;
+          cursorY = 24;
         }
 
+        // Caixa delimitadora sutil para isolar visualmente cada produto
         doc.setDrawColor(180, 188, 200);
         doc.setLineWidth(0.35);
         doc.roundedRect(marginX, cursorY, contentWidth, cardHeight, 2, 2, "S");
 
+        // Faixa superior do card: Cód. Produto + Descrição + Quantidade em destaque
         doc.setFillColor(243, 244, 246);
         doc.rect(marginX + 0.2, cursorY + 0.2, contentWidth - 0.4, 9.5, "F");
 
         doc.setFont("helvetica", "bold");
         doc.setFontSize(10.5);
         doc.setTextColor(17, 24, 39);
-        doc.text(`CÓD: ${item.CÓDIGO}`, marginX + 3, cursorY + 6.5);
+        const codTxt = `CÓD: ${item.CÓDIGO}`;
+        doc.text(codTxt, marginX + 3, cursorY + 6.5);
 
+        // Descrição do Produto (truncada se muito longa para não invadir a Qtd)
         doc.setFont("helvetica", "normal");
         doc.setFontSize(9);
         doc.setTextColor(55, 65, 81);
         const descMax = String(item.DESCRIÇÃO || "-").substring(0, 52);
         doc.text(descMax, marginX + 34, cursorY + 6.5);
 
+        // Quantidade + Endereço de referência no canto direito do topo
         doc.setFont("helvetica", "bold");
         doc.setFontSize(10.5);
         doc.setTextColor(29, 78, 216);
         doc.text(`QTD: ${item.QTD} un`, pageWidth - marginX - 3, cursorY + 6.5, { align: "right" });
 
+        // Área inferior do card (Y = cursorY + 11 até cursorY + 34):
+        // Coluna Esquerda (X = marginX + 4): ROMANEIO em Código de Barras
+        // Coluna Direita  (X = marginX + 98): CÓD. LOCALIZADOR em Código de Barras (com referência do Endereço)
         const areaBarcodeY = cursorY + 11.5;
-        const maxBarcodeW = 52;
-        const barcodeH = 11.5;
+        const maxBarcodeW = 52; // Largura controlada (não fica gigante, mas tem ótima leitura)
+        const barcodeH = 11.5;  // Altura confortável para o feixe laser da Zebra
 
+        // --- 1. ROMANEIO (CÓDIGO DE BARRAS) ---
         const romaneioVal = String(item.ROMANEIO || "").trim();
         doc.setFont("helvetica", "bold");
         doc.setFontSize(7.5);
@@ -2293,6 +2072,7 @@
 
         const bcRomaneio = gerarBarcodeDataURL(romaneioVal);
         if (bcRomaneio) {
+          // Calcula largura proporcional respeitando teto de 52mm
           const ratio = bcRomaneio.widthPx / bcRomaneio.heightPx;
           const renderW = Math.min(maxBarcodeW, barcodeH * ratio);
           doc.addImage(bcRomaneio.dataUrl, "PNG", marginX + 4, areaBarcodeY + 4, renderW, barcodeH);
@@ -2308,10 +2088,12 @@
           doc.text(romaneioVal || "Sem Romaneio", marginX + 4, areaBarcodeY + 11);
         }
 
+        // Linha divisória vertical central para separar bem os dois códigos de barra
         doc.setDrawColor(220, 224, 230);
         doc.setLineWidth(0.25);
         doc.line(marginX + 90, cursorY + 11, marginX + 90, cursorY + cardHeight - 2);
 
+        // --- 2. CÓDIGO DO LOCALIZADOR (CÓDIGO DE BARRAS) ---
         const codLocVal = String(item["CÓD. LOCALIZADOR"] || "").trim();
         const colDirX = marginX + 95;
 
@@ -2337,14 +2119,35 @@
           doc.text(codLocVal || "N/D", colDirX, areaBarcodeY + 11);
         }
 
+        // Avança cursorY somando a altura do card + o espaçamento de segurança entre produtos
         cursorY += cardHeight + gapEntreItens;
       });
 
-      doc.save(`Bipagem_Zebra_${loteSessaoAtivoId}.pdf`);
+      doc.save("Etiquetas_Bipagem_Zebra.pdf");
     }
 
-    function exportarPlanilhaEtiquetasXLS(listaItens) {
-      const dadosLimpos = listaItens.map(e => ({
+    document.getElementById('btn-somente-pdf').addEventListener('click', () => {
+      if (etiquetasExportar.length === 0) return;
+      gerarPDFBipagemZebra(etiquetasExportar);
+      showGlobalAlert("PDF de bipagem (Zebra) gerado com sucesso!", "sucesso");
+    });
+
+    document.getElementById('btn-exportar').addEventListener('click', async () => {
+      if (etiquetasExportar.length === 0) return;
+      const btn = document.getElementById('btn-exportar');
+      const originalHtml = btn.innerHTML;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Salvando...';
+      
+      try {
+        await addDoc(collection(db, "historico_etiquetas"), {
+          data_geracao: serverTimestamp(),
+          total_etiquetas: etiquetasExportar.length,
+          total_unidades: etiquetasExportar.reduce((a, c) => a + c.QTD, 0),
+          produtos: etiquetasExportar.map(e => ({ codigo: e.CÓDIGO, descricao: e.DESCRIÇÃO, quantidade: e.QTD, endereco: e.ENDEREÇO, lote: e.LOTE }))
+        });
+      } catch (e) { console.error(e); } finally { btn.innerHTML = originalHtml; }
+
+      const dadosLimpos = etiquetasExportar.map(e => ({
         CÓDIGO: e.CÓDIGO,
         "CÓD. LOCALIZADOR": String(e["CÓD. LOCALIZADOR"]),
         DESCRIÇÃO: e.DESCRIÇÃO,
@@ -2357,6 +2160,7 @@
       const ws = window.XLSX.utils.json_to_sheet(dadosLimpos);
       const range = window.XLSX.utils.decode_range(ws['!ref']);
       for (let R = 1; R <= range.e.r; ++R) {
+        // Força formato de Texto ('s' e z='@') em CÓDIGO (0), CÓD. LOCALIZADOR (1), LOTE (5) e VALIDADE (6)
         [0, 1, 5, 6].forEach(colIdx => {
           const cell = ws[window.XLSX.utils.encode_cell({ r: R, c: colIdx })];
           if (cell) {
@@ -2369,81 +2173,22 @@
 
       const wb = window.XLSX.utils.book_new();
       window.XLSX.utils.book_append_sheet(wb, ws, "Etiquetas");
-      window.XLSX.writeFile(wb, `Etiquetas_${loteSessaoAtivoId}.xls`, { bookType: 'xls' });
-    }
+      window.XLSX.writeFile(wb, "Etiquetas_Exportadas.xls", { bookType: 'xls' });
 
-    document.getElementById('btn-somente-pdf').addEventListener('click', () => {
-      if (etiquetasExportar.length === 0) return;
-      try {
-        gerarPDFBipagemZebra(etiquetasExportar);
-        showGlobalAlert("PDF de bipagem (Zebra) baixado com sucesso!", "sucesso");
-      } catch (err) {
-        console.error(err);
-        showGlobalAlert("Erro ao gerar o PDF de bipagem: " + err.message, "erro");
-      }
-    });
+      // Gera imediatamente o PDF com Romaneio e Cód. Localizador em código de barras
+      gerarPDFBipagemZebra(etiquetasExportar);
 
-    document.getElementById('btn-exportar').addEventListener('click', async () => {
-      if (etiquetasExportar.length === 0) return;
-      const btn = document.getElementById('btn-exportar');
-      const originalHtml = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Gerando arquivos...';
-
-      try {
-        exportarPlanilhaEtiquetasXLS(etiquetasExportar);
-        setTimeout(() => {
-          try {
-            gerarPDFBipagemZebra(etiquetasExportar);
-          } catch (pdfErr) {
-            console.error("Erro ao gerar PDF:", pdfErr);
-          }
-        }, 350);
-
-        const salvarFirebaseComTimeout = Promise.race([
-          addDoc(collection(db, "historico_etiquetas"), {
-            data_geracao: serverTimestamp(),
-            operador: operadorAtual,
-            lote_sessao: loteSessaoAtivoId,
-            total_etiquetas: etiquetasExportar.length,
-            total_unidades: etiquetasExportar.reduce((a, c) => a + c.QTD, 0),
-            produtos: etiquetasExportar.map(e => ({
-              codigo: e.CÓDIGO,
-              descricao: e.DESCRIÇÃO,
-              quantidade: e.QTD,
-              endereco: e.ENDEREÇO,
-              lote: e.LOTE
-            }))
-          }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout Firebase")), 4000))
-        ]);
-
-        salvarFirebaseComTimeout
-          .then(() => {
-            showGlobalAlert(`Arquivos do lote ${loteSessaoAtivoId} baixados e salvos no Firebase!`, 'sucesso');
-          })
-          .catch((fbErr) => {
-            console.warn("Aviso Firebase (arquivos locais já foram baixados):", fbErr);
-            showGlobalAlert(`Arquivos do lote ${loteSessaoAtivoId} baixados com sucesso! (Histórico online indisponível no momento)`, 'sucesso');
-          });
-      } catch (err) {
-        console.error(err);
-        showGlobalAlert('Erro ao exportar arquivos: ' + err.message, 'erro');
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = originalHtml;
-      }
+      showGlobalAlert('Planilha (.xls) e PDF de bipagem Zebra gerados, e histórico salvo no Firebase!', 'sucesso');
     });
 
     // =========================================================================
-    // RELATÓRIO HISTÓRICO (FIREBASE) COM FILTRO POR OPERADOR / LOTE
+    // RELATÓRIO HISTÓRICO (FIREBASE)
     // =========================================================================
     const modalRelatorio = document.getElementById('modal-relatorio');
     document.getElementById('btn-abrir-relatorio').addEventListener('click', () => {
       const hoje = new Date().toISOString().split('T')[0];
       document.getElementById('filtro-data-inicio').value = hoje;
       document.getElementById('filtro-data-fim').value = hoje;
-      document.getElementById('filtro-operador-relatorio').value = '';
       modalRelatorio.classList.remove('hidden');
       modalRelatorio.classList.add('flex');
     });
@@ -2456,7 +2201,6 @@
     document.getElementById('btn-buscar-relatorio').addEventListener('click', async () => {
       const dataInicio = document.getElementById('filtro-data-inicio').value;
       const dataFim = document.getElementById('filtro-data-fim').value;
-      const filtroOpLote = document.getElementById('filtro-operador-relatorio').value.trim().toUpperCase();
       if (!dataInicio || !dataFim) return showGlobalAlert("Preencha a Data Inicial e Final!", "erro");
 
       const statusMsg = document.getElementById('relatorio-status');
@@ -2474,13 +2218,6 @@
 
         querySnapshot.forEach((doc) => {
           const dados = doc.data();
-          const opDoc = String(dados.operador || 'N/D').toUpperCase();
-          const loteDoc = String(dados.lote_sessao || 'N/D').toUpperCase();
-
-          if (filtroOpLote && !opDoc.includes(filtroOpLote) && !loteDoc.includes(filtroOpLote)) {
-            return;
-          }
-
           somaTotalUnidades += dados.total_unidades || 0;
           somaTotalEtiquetas += dados.total_etiquetas || 0;
           const dataDoc = dados.data_geracao ? dados.data_geracao.toDate() : new Date();
@@ -2490,16 +2227,7 @@
             dados.produtos.forEach(prod => {
               const setor = prod.endereco ? prod.endereco.split('-')[0] : 'N/D';
               setoresRelatorio[setor] = (setoresRelatorio[setor] || 0) + prod.quantidade;
-              listaDetalhamento.push({
-                dataHora: dataStr,
-                operador: opDoc,
-                loteSessao: loteDoc,
-                timestamp: dataDoc.getTime(),
-                codigo: prod.codigo,
-                descricao: prod.descricao,
-                qtd: prod.quantidade,
-                endereco: prod.endereco
-              });
+              listaDetalhamento.push({ dataHora: dataStr, timestamp: dataDoc.getTime(), codigo: prod.codigo, descricao: prod.descricao, qtd: prod.quantidade, endereco: prod.endereco });
             });
           }
         });
@@ -2514,16 +2242,9 @@
         else arrSetores.forEach(([s, q]) => ulSetores.innerHTML += `<li class="flex justify-between border-b border-purple-100 py-1"><span class="font-bold text-purple-900">${s}</span><span class="bg-purple-200 px-2 rounded-full">${q} un</span></li>`);
 
         const tbodyRel = document.getElementById('relatorio-tabela-corpo'); tbodyRel.innerHTML = '';
-        if (listaDetalhamento.length === 0) tbodyRel.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-gray-500 italic">Nenhum apontamento encontrado nas datas/filtros selecionados.</td></tr>';
+        if (listaDetalhamento.length === 0) tbodyRel.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-500 italic">Nenhum apontamento encontrado nas datas selecionadas.</td></tr>';
         else listaDetalhamento.forEach(item => {
-          tbodyRel.innerHTML += `<tr class="border-b hover:bg-gray-50">
-            <td class="p-2 whitespace-nowrap">${item.dataHora}</td>
-            <td class="p-2 whitespace-nowrap"><span class="font-bold text-blue-900 block">${item.operador}</span><span class="text-[10px] font-mono text-gray-500">${item.loteSessao}</span></td>
-            <td class="p-2 font-semibold">${item.codigo}</td>
-            <td class="p-2 truncate max-w-[200px]" title="${item.descricao}">${item.descricao}</td>
-            <td class="p-2 font-bold text-blue-700">${item.qtd}</td>
-            <td class="p-2">${item.endereco}</td>
-          </tr>`;
+          tbodyRel.innerHTML += `<tr class="border-b hover:bg-gray-50"><td class="p-2 whitespace-nowrap">${item.dataHora}</td><td class="p-2 font-semibold">${item.codigo}</td><td class="p-2 truncate max-w-[200px]" title="${item.descricao}">${item.descricao}</td><td class="p-2 font-bold text-blue-700">${item.qtd}</td><td class="p-2">${item.endereco}</td></tr>`;
         });
 
         statusMsg.classList.add('hidden');
@@ -2556,8 +2277,9 @@
     let chartAtendComparativoPercInstance = null;
     let chartAtendReservaVolInstance = null;
 
+    // Estado atual do modal de detalhe clicável
     let modalDetalheState = {
-      escopo: 'GERAL',
+      escopo: 'GERAL', // 'GERAL' ou 'RESERVA'
       setor: 'TODOS',
       registrosFiltrados: []
     };
@@ -2591,10 +2313,10 @@
       return end.split('-')[0].trim();
     }
 
-    function classificarSetorPorPicking(enderecoPickingRaw, enderecoOrigemRaw, tipoLocalizadorOrigem = '', descricaoProduto = '') {
+    function classificarSetorPorPicking(enderecoPickingRaw, enderecoOrigemRaw, tipoLocalizadorOrigem = '') {
       const endPicking = String(enderecoPickingRaw || '').trim().toUpperCase();
       const endOrigem = String(enderecoOrigemRaw || '').trim().toUpperCase();
-      const ehPickingRes = isPickingReserva(endOrigem, tipoLocalizadorOrigem, descricaoProduto);
+      const ehPickingRes = isPickingReserva(endOrigem, tipoLocalizadorOrigem);
 
       if (!endPicking || endPicking === 'XXXXXX' || endPicking === 'XXX' || endPicking === '-') {
         return {
@@ -2608,6 +2330,7 @@
 
       const prefixo = extrairPrefixoEndereco(endPicking);
 
+      // 1. Verifica primeiro se existe regra personalizada cadastrada pelo usuário
       if (regrasCustomizadasPrefixo[prefixo]) {
         return {
           setor: regrasCustomizadasPrefixo[prefixo],
@@ -2618,6 +2341,7 @@
         };
       }
 
+      // 2. Regras padrão baseadas no Endereço de Picking de Separação:
       if (prefixo === 'V24') {
         return { setor: 'Fraldas', prefixo, isPickingReserva: ehPickingRes, classificado: true, motivo: 'OK' };
       }
@@ -2655,6 +2379,7 @@
         return { setor: 'VM', prefixo, isPickingReserva: ehPickingRes, classificado: true, motivo: 'OK' };
       }
 
+      // 3. Direciona automaticamente para "Outros" quando não identificado
       return {
         setor: 'Outros',
         prefixo,
@@ -2669,6 +2394,7 @@
       ultimaBaseSaldo = normSaldo;
       ultimaBaseEstoqueAtual = Array.isArray(normEstoqueAtual) ? normEstoqueAtual : [];
 
+      // 1A. Indexar planilha auxiliar ESTOQUE ATUAL (Fallback para produtos não encontrados no Saldo de Estoque)
       const pickingEstoqueAtualPorProd = new Map();
       ultimaBaseEstoqueAtual.forEach(row => {
         const prodId = String(row['PRODUTO'] || '').trim();
@@ -2690,6 +2416,7 @@
         }
       });
 
+      // 1B. Mapear Saldo de Estoque por Produto, separando exclusivamente os endereços de Picking de Separação
       const infoProdSaldo = new Map();
 
       normSaldo.forEach(row => {
@@ -2704,7 +2431,7 @@
         if (!infoProdSaldo.has(prodId)) {
           infoProdSaldo.set(prodId, {
             tiposPorEnd: new Map(),
-            pickingsSeparacao: new Map(),
+            pickingsSeparacao: new Map(), // end -> { endereco, isPickingS, saldoTotal, saldoNegativo }
             saldoTotalGeral: 0
           });
         }
@@ -2715,6 +2442,7 @@
         if (end) {
           pData.tiposPorEnd.set(end, tipoLoc);
 
+          // Identifica se é endereço de Separação (Picking)
           const ehSeparacao = tipoLoc.includes('SEPARAÇÃO') || tipoLoc.includes('SEPARACAO');
           if (ehSeparacao) {
             if (!pData.pickingsSeparacao.has(end)) {
@@ -2733,6 +2461,8 @@
         }
       });
 
+      // Para cada produto, ordena os endereços de picking de separação por prioridade:
+      // 1º Picking = 'S' | 2º Saldo negativo (prioridade de ressuprimento) | 3º Menor saldo
       const pickingPrincipalPorProd = new Map();
       infoProdSaldo.forEach((pData, prodId) => {
         const listaPickings = Array.from(pData.pickingsSeparacao.values());
@@ -2749,6 +2479,7 @@
         }
       });
 
+      // 2. Consolidar Mapa de Ressuprimento por chave única (Produto + Endereço de Origem) para evitar duplicidade
       const mapaConsolidado = new Map();
       normRes.forEach(row => {
         const prodId = String(row['PRODUTO'] || '').trim();
@@ -2781,6 +2512,9 @@
         acc.qtdPendente += qtdPendente;
       });
 
+      // 3. Cruzar bases pelo Código do Produto:
+      //    1º Busca no Saldo de Estoque (Tipo Localizador = Separação)
+      //    2º Se não achar no Saldo de Estoque, busca na planilha Estoque Atual (coluna Picking)
       registrosAtendimentoConsolidados = [];
       mapaConsolidado.forEach(item => {
         const prodInfo = infoProdSaldo.get(item.produto);
@@ -2812,7 +2546,7 @@
           saldoPicking = prodInfo.saldoTotalGeral;
         }
 
-        const classif = classificarSetorPorPicking(enderecoPicking, item.enderecoOrigem, tipoLocOrigem, item.descricao);
+        const classif = classificarSetorPorPicking(enderecoPicking, item.enderecoOrigem, tipoLocOrigem);
         const percIndividual = item.qtdSolicitada > 0 ? (item.qtdAtendida / item.qtdSolicitada) * 100 : 0;
 
         registrosAtendimentoConsolidados.push({
@@ -2836,6 +2570,7 @@
         });
       });
 
+      // 4. Apurar BLOCO 1 (Atendimento Geral - Mapa Completo)
       const criarEstruturaSetores = () => {
         const obj = {};
         SETORES_ATENDIMENTO.forEach(s => {
@@ -2862,6 +2597,7 @@
       const resProds = new Set(), resEnds = new Set();
 
       registrosAtendimentoConsolidados.forEach(reg => {
+        // Acumula no BLOCO 1 (Mapa Completo)
         geralTotalSol += reg.qtdSolicitada;
         geralTotalAtend += reg.qtdAtendida;
         geralTotalPend += reg.qtdPendente;
@@ -2877,6 +2613,7 @@
         sg.qtdAtendida += reg.qtdAtendida;
         sg.qtdPendente += reg.qtdPendente;
 
+        // Acumula no BLOCO 2 (Exclusivo Picking Reserva)
         if (reg.isPickingReserva) {
           resTotalSol += reg.qtdSolicitada;
           resTotalAtend += reg.qtdAtendida;
@@ -2911,6 +2648,7 @@
       resumoGeralPorSetor = formatarResumo(statsGeral);
       resumoReservaPorSetor = formatarResumo(statsReserva);
 
+      // Atualizar DOM - BLOCO 1
       const geralPerc = geralTotalSol > 0 ? (geralTotalAtend / geralTotalSol) * 100 : 0;
       document.getElementById('b1-perc-total').textContent = `${geralPerc.toFixed(2).replace('.', ',')}%`;
       document.getElementById('b1-qtd-solicitada').textContent = geralTotalSol.toLocaleString('pt-BR');
@@ -2918,6 +2656,7 @@
       document.getElementById('b1-qtd-atendida').textContent = geralTotalAtend.toLocaleString('pt-BR');
       document.getElementById('b1-qtd-pendente').textContent = geralTotalPend.toLocaleString('pt-BR');
 
+      // Atualizar DOM - BLOCO 2
       const resPerc = resTotalSol > 0 ? (resTotalAtend / resTotalSol) * 100 : 0;
       document.getElementById('b2-consolidado-meta').textContent = `${resProds.size} produtos | ${resEnds.size} endereços de picking reserva identificados`;
       document.getElementById('b2-total-solicitada').textContent = resTotalSol.toLocaleString('pt-BR');
@@ -3100,6 +2839,7 @@
       document.getElementById('modal-atend-titulo').textContent = tituloSetor;
       document.getElementById('modal-atend-subtitulo').textContent = `${filtrados.length} registros consolidados (cruzados pelo picking de separação)`;
 
+      // Calcula totais do modal
       const prodsUnicos = new Set(filtrados.map(r => r.produto));
       const endsUnicos = new Set(filtrados.map(r => r.enderecoPicking).filter(e => e && e !== '-' && e !== 'XXXXXX'));
       const totalQtd = filtrados.reduce((a, r) => a + r.qtdSolicitada, 0);
@@ -3114,6 +2854,7 @@
       document.getElementById('det-card-pendente').textContent = totalPend.toLocaleString('pt-BR');
       document.getElementById('det-card-perc').textContent = `${perc.toFixed(2).replace('.', ',')}%`;
 
+      // Se abrir o card "Outros", habilita o painel de reclassificação rápida de prefixos de picking não mapeados
       const painelOutros = document.getElementById('painel-reclassificar-outros');
       const prefixosOutros = [...new Set(filtrados.filter(r => r.setor === 'Outros' && r.prefixo && r.prefixo !== 'SEM PICKING' && r.prefixo !== 'XXXXXX' && r.prefixo !== 'XXX').map(r => r.prefixo))].sort();
       if (setor === 'Outros' && prefixosOutros.length > 0) {
@@ -3138,9 +2879,11 @@
       modal.classList.remove('flex');
     };
 
-    function obterRegistrosVisiveisModalAtendimento() {
+    function renderizarTabelaModalAtendimento() {
       const termo = document.getElementById('modal-atend-busca').value.trim().toUpperCase();
-      return modalDetalheState.registrosFiltrados.filter(r => {
+      const tbody = document.getElementById('modal-atend-tbody');
+
+      const lista = modalDetalheState.registrosFiltrados.filter(r => {
         if (!termo) return true;
         return r.produto.toUpperCase().includes(termo) ||
                r.descricao.toUpperCase().includes(termo) ||
@@ -3150,11 +2893,6 @@
                r.fontePicking.toUpperCase().includes(termo) ||
                r.setor.toUpperCase().includes(termo);
       });
-    }
-
-    function renderizarTabelaModalAtendimento() {
-      const tbody = document.getElementById('modal-atend-tbody');
-      const lista = obterRegistrosVisiveisModalAtendimento();
 
       document.getElementById('modal-atend-contagem').textContent = `Exibindo ${lista.length} de ${modalDetalheState.registrosFiltrados.length} registros`;
 
@@ -3207,11 +2945,14 @@
       localStorage.setItem(STORAGE_KEY_REGRAS_SETOR, JSON.stringify(regrasCustomizadasPrefixo));
       atualizarBadgeRegrasCustom();
 
+      // Recalcula automaticamente todos os indicadores
       processarAbaAtendimento(ultimaBaseRessuprimento, ultimaBaseSaldo, ultimaBaseEstoqueAtual);
+      // Reabre o modal atualizado
       abrirDetalheSetorAtendimento(modalDetalheState.escopo, modalDetalheState.setor);
       showGlobalAlert(`Prefixo "${prefixo}" mapeado para "${setorDestino}" e indicadores recalculados!`, "sucesso");
     };
 
+    // Modal de Gerenciamento de Mapeamento de Prefixos
     window.abrirModalMapeamento = () => {
       renderizarListaRegrasCustom();
       const modal = document.getElementById('modal-mapeamento-prefixos');
@@ -3273,11 +3014,9 @@
       }
     };
 
-    // Exportar Excel do Modal de Detalhamento de Atendimento
     document.getElementById('btn-exportar-modal-atend').addEventListener('click', () => {
-      const listaExport = obterRegistrosVisiveisModalAtendimento();
-      if (listaExport.length === 0) return;
-      const dados = listaExport.map(r => ({
+      if (modalDetalheState.registrosFiltrados.length === 0) return;
+      const dados = modalDetalheState.registrosFiltrados.map(r => ({
         "Escopo": modalDetalheState.escopo === 'RESERVA' ? 'Picking Reserva' : 'Atendimento Geral',
         "Produto": r.produto,
         "Descrição": r.descricao,
@@ -3297,58 +3036,6 @@
       const wb = window.XLSX.utils.book_new();
       window.XLSX.utils.book_append_sheet(wb, ws, "Detalhamento");
       window.XLSX.writeFile(wb, `Detalhe_${modalDetalheState.escopo}_${modalDetalheState.setor}.xlsx`);
-    });
-
-    // Exportar PDF do Modal de Detalhamento de Atendimento
-    document.getElementById('btn-exportar-modal-atend-pdf').addEventListener('click', () => {
-      const listaExport = obterRegistrosVisiveisModalAtendimento();
-      if (listaExport.length === 0) return showGlobalAlert("Não há registros para exportar em PDF.", "erro");
-
-      let totalSol = 0;
-      let totalAtend = 0;
-      let totalPend = 0;
-
-      const colunas = [
-        { key: 'produto', label: 'Produto', peso: 9, bold: true },
-        { key: 'descricao', label: 'Descrição', peso: 27 },
-        { key: 'enderecoOrigem', label: 'End. Origem', peso: 11 },
-        { key: 'enderecoPicking', label: 'Picking Sep.', peso: 11, bold: true },
-        { key: 'setor', label: 'Setor', peso: 14 },
-        { key: 'qtdSolicitada', label: 'Solic.', peso: 7, align: 'right' },
-        { key: 'qtdAtendida', label: 'Atend.', peso: 7, align: 'right' },
-        { key: 'qtdPendente', label: 'Pend.', peso: 7, align: 'right', bold: true },
-        { key: 'perc', label: '% Atend.', peso: 7, align: 'right' }
-      ];
-
-      const linhas = listaExport.map(r => {
-        totalSol += r.qtdSolicitada;
-        totalAtend += r.qtdAtendida;
-        totalPend += r.qtdPendente;
-        return {
-          produto: r.produto,
-          descricao: r.descricao,
-          enderecoOrigem: r.enderecoOrigem,
-          enderecoPicking: r.enderecoPicking,
-          setor: r.setor,
-          qtdSolicitada: r.qtdSolicitada.toLocaleString('pt-BR'),
-          qtdAtendida: r.qtdAtendida.toLocaleString('pt-BR'),
-          qtdPendente: r.qtdPendente.toLocaleString('pt-BR'),
-          perc: `${r.percAtendimento.toFixed(1).replace('.', ',')}%`
-        };
-      });
-
-      const escopoLabel = modalDetalheState.escopo === 'RESERVA' ? 'Bloco 2 • Picking Reserva' : 'Bloco 1 • Atendimento Geral';
-      const setorLabel = modalDetalheState.setor === 'TODOS' ? 'Consolidado Completo' : (modalDetalheState.setor === 'PENDENTES' ? 'Unidades Pendentes' : `Setor: ${modalDetalheState.setor}`);
-      const percGeral = totalSol > 0 ? ((totalAtend / totalSol) * 100).toFixed(2).replace('.', ',') : '0,00';
-
-      gerarPDFRelatorioTabular({
-        titulo: `${escopoLabel} — ${setorLabel}`,
-        subtitulo: `Relatório de Conferência e Separação • ${linhas.length} registros listados`,
-        colunas,
-        linhas,
-        nomeArquivo: `Relatorio_${modalDetalheState.escopo}_${modalDetalheState.setor.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`,
-        rodapeResumo: `TOTAIS:  Solicitado: ${totalSol.toLocaleString('pt-BR')} un.  |  Atendido: ${totalAtend.toLocaleString('pt-BR')} un.  |  Pendente: ${totalPend.toLocaleString('pt-BR')} un.  |  Atendimento: ${percGeral}%`
-      });
     });
 
     document.getElementById('btn-exportar-atendimento-excel').addEventListener('click', () => {
