@@ -1837,6 +1837,9 @@
           </td>
           <td class="p-3 text-xs">${item.VALIDADE}</td>
           <td class="p-3 text-center"><button onclick="removerItemEtiqueta(${index})" title="Remover etiqueta" class="text-red-500 hover:text-red-700 font-bold px-2">X</button></td></tr>`;
+      });
+      atualizarDashboardEtiquetas();
+    };
 
     let indexEditandoLote = null;
 
@@ -1939,9 +1942,6 @@
       atualizarTabelaEtiquetas();
       showGlobalAlert(`Lote alterado manualmente para ${novoLote}!`, "sucesso");
     });
-      });
-      atualizarDashboardEtiquetas();
-    };
 
     document.getElementById('btn-limpar').addEventListener('click', () => {
       etiquetasExportar.forEach(item => {
