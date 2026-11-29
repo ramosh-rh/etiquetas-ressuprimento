@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestor de Mapa de Depósito - Bloco 1 & Bloco 2</title>
+    <title>Sistema Completo de Ressuprimento — Bloco 1 & Bloco 2</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -11,7 +11,7 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
         ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
     </style>
@@ -19,54 +19,65 @@
 <body class="bg-slate-100 p-4 md:p-6 font-sans text-slate-800">
 
     <div class="max-w-screen-2xl mx-auto space-y-6">
-        
+
         <!-- CABEÇALHO E IMPORTAÇÃO -->
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
-            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-slate-100 pb-4">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-gradient-to-r from-red-700 via-red-600 to-blue-900 px-6 py-4 text-white flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                 <div>
-                    <h1 class="text-2xl font-bold text-slate-800"><i class="fa-solid fa-boxes-stacked text-red-600 mr-2"></i> Gestor de Ressuprimento — Bloco 1 & Bloco 2</h1>
-                    <p class="text-sm text-slate-500 mt-1">Alocação Multi-Lote, Filtro Automático de Pendências e Exportação Limpa (Excel & PDF)</p>
+                    <h1 class="text-xl md:text-2xl font-bold flex items-center gap-2">
+                        <i class="fa-solid fa-boxes-stacked"></i>
+                        Gestor Operacional de Ressuprimento — Bloco 1 & Bloco 2
+                    </h1>
+                    <p class="text-xs text-red-100 mt-1">
+                        Alocação Multi-Lote (FEFO) • Filtro Automático de Pendências • Exportação Excel (.xls) & PDF com Divisórias
+                    </p>
                 </div>
 
                 <!-- PESQUISA RÁPIDA DE ROMANEIO -->
-                <div class="relative w-full md:w-1/4 hidden" id="searchContainer">
-                    <input type="text" id="globalSearch" placeholder="Pesquisar Romaneio..." onkeypress="handleGlobalSearch(event)" class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg text-sm focus:ring-blue-500 focus:border-blue-500">
+                <div class="relative w-full md:w-72 hidden" id="searchContainer">
+                    <input type="text" id="globalSearch" placeholder="Pesquisar Romaneio (Enter)..." onkeypress="handleGlobalSearch(event)" class="w-full pl-9 pr-4 py-2 rounded-lg text-sm text-slate-800 bg-white border border-white/30 focus:outline-none focus:ring-2 focus:ring-blue-300">
                     <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400"></i>
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+            <div class="p-6 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                 <div>
-                    <label class="block text-xs font-bold uppercase text-slate-700 mb-1">1. Planilha de Ressuprimento (.xlsx / .xls)</label>
-                    <input type="file" id="fileRessuprimento" accept=".xlsx, .xls" class="block w-full text-sm text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer border border-slate-200 rounded-md"/>
-                    <span id="statusRes" class="text-[11px] text-slate-400 mt-1 block">Aguardando planilha de ressuprimento...</span>
+                    <label class="block text-xs font-bold uppercase text-slate-700 mb-1.5">
+                        1. Planilha de Ressuprimento (.xlsx / .xls)
+                    </label>
+                    <input type="file" id="fileRessuprimento" accept=".xlsx, .xls" class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:font-semibold file:bg-red-50 file:text-red-700 hover:file:bg-red-100 cursor-pointer border border-slate-300 rounded-lg"/>
+                    <span id="statusRes" class="text-[11px] text-slate-400 mt-1 block">Aguardando arquivo de ressuprimento...</span>
                 </div>
+
                 <div>
-                    <label class="block text-xs font-bold uppercase text-slate-700 mb-1">2. Planilha de Saldo de Estoque (.xlsx / .xls)</label>
-                    <input type="file" id="fileEstoque" accept=".xlsx, .xls" class="block w-full text-sm text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer border border-slate-200 rounded-md"/>
-                    <span id="statusEst" class="text-[11px] text-slate-400 mt-1 block">Opcional: carregue para divisão automática multi-lote</span>
+                    <label class="block text-xs font-bold uppercase text-slate-700 mb-1.5">
+                        2. Planilha de Saldo de Estoque (.xlsx / .xls)
+                    </label>
+                    <input type="file" id="fileEstoque" accept=".xlsx, .xls" class="block w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-md file:border-0 file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer border border-slate-300 rounded-lg"/>
+                    <span id="statusEst" class="text-[11px] text-slate-400 mt-1 block">Opcional: carregue para ativar divisão multi-lote por endereço</span>
                 </div>
+
                 <div class="flex gap-2">
-                    <button onclick="abrirSimuladorManual()" class="w-full bg-slate-800 text-white px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-slate-900 transition shadow-sm flex items-center justify-center">
+                    <button onclick="abrirSimuladorManual()" class="w-full bg-blue-900 text-white px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-blue-950 transition shadow-sm flex items-center justify-center">
                         <i class="fa-solid fa-calculator mr-2"></i> Simular Produto / Qtd / Endereço
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- PAINEL BLOCO 1 E BLOCO 2 -->
+        <!-- CARDS DE BLOCO 1 E BLOCO 2 -->
         <div id="blocosSection" class="grid grid-cols-1 lg:grid-cols-2 gap-6 hidden">
             
             <!-- BLOCO 1 -->
-            <div class="bg-white rounded-xl shadow-sm border-l-4 border-l-blue-600 border border-slate-200 p-5 flex flex-col justify-between">
+            <div class="bg-white rounded-xl shadow-sm border-l-4 border-l-blue-700 border border-slate-200 p-5 flex flex-col justify-between">
                 <div>
                     <div class="flex justify-between items-start mb-3">
                         <div>
                             <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-blue-100 text-blue-800">Bloco 1</span>
                             <h2 class="text-lg font-bold text-slate-800 mt-1">Altos & Áreas Especiais (A / VX / VY / VW)</h2>
-                            <p class="text-xs text-slate-500">Considera apenas romaneios com saldo pendente &gt; 0</p>
+                            <p class="text-xs text-slate-500">Filtra automaticamente somente romaneios com quantidade pendente &gt; 0</p>
                         </div>
-                        <button onclick="filtrarPorBloco('BLOCO 1')" class="text-xs font-semibold text-blue-600 hover:underline bg-blue-50 px-3 py-1.5 rounded border border-blue-200">
+                        <button onclick="filtrarPorBloco('BLOCO 1')" class="text-xs font-semibold text-blue-700 hover:bg-blue-100 bg-blue-50 px-3 py-1.5 rounded border border-blue-200 transition">
                             <i class="fa-solid fa-filter mr-1"></i> Filtrar Tabela
                         </button>
                     </div>
@@ -87,7 +98,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100">
                     <button onclick="exportarBlocoExcel('BLOCO 1')" class="bg-emerald-600 text-white py-2.5 px-3 rounded-lg text-xs font-bold hover:bg-emerald-700 transition flex items-center justify-center shadow-sm">
                         <i class="fa-solid fa-file-excel mr-2 text-sm"></i> Excel Bloco 1 (Romaneio + Qtd)
                     </button>
@@ -98,15 +109,15 @@
             </div>
 
             <!-- BLOCO 2 -->
-            <div class="bg-white rounded-xl shadow-sm border-l-4 border-l-amber-500 border border-slate-200 p-5 flex flex-col justify-between">
+            <div class="bg-white rounded-xl shadow-sm border-l-4 border-l-red-600 border border-slate-200 p-5 flex flex-col justify-between">
                 <div>
                     <div class="flex justify-between items-start mb-3">
                         <div>
-                            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-amber-100 text-amber-800">Bloco 2</span>
+                            <span class="text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-red-100 text-red-800">Bloco 2</span>
                             <h2 class="text-lg font-bold text-slate-800 mt-1">Baixos & Demais Endereços (Nível B / Piso)</h2>
-                            <p class="text-xs text-slate-500">Considera apenas romaneios com saldo pendente &gt; 0</p>
+                            <p class="text-xs text-slate-500">Filtra automaticamente somente romaneios com quantidade pendente &gt; 0</p>
                         </div>
-                        <button onclick="filtrarPorBloco('BLOCO 2')" class="text-xs font-semibold text-amber-700 hover:underline bg-amber-50 px-3 py-1.5 rounded border border-amber-200">
+                        <button onclick="filtrarPorBloco('BLOCO 2')" class="text-xs font-semibold text-red-700 hover:bg-red-100 bg-red-50 px-3 py-1.5 rounded border border-red-200 transition">
                             <i class="fa-solid fa-filter mr-1"></i> Filtrar Tabela
                         </button>
                     </div>
@@ -114,7 +125,7 @@
                     <div class="grid grid-cols-3 gap-3 my-4 text-center">
                         <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
                             <div class="text-[11px] text-slate-500 uppercase font-bold">Romaneios Pend.</div>
-                            <div id="b2Romaneios" class="text-2xl font-bold text-amber-600 mt-0.5">0</div>
+                            <div id="b2Romaneios" class="text-2xl font-bold text-red-600 mt-0.5">0</div>
                         </div>
                         <div class="bg-slate-50 p-3 rounded-lg border border-slate-200">
                             <div class="text-[11px] text-slate-500 uppercase font-bold">Linhas Pend.</div>
@@ -127,7 +138,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-slate-100">
                     <button onclick="exportarBlocoExcel('BLOCO 2')" class="bg-emerald-600 text-white py-2.5 px-3 rounded-lg text-xs font-bold hover:bg-emerald-700 transition flex items-center justify-center shadow-sm">
                         <i class="fa-solid fa-file-excel mr-2 text-sm"></i> Excel Bloco 2 (Romaneio + Qtd)
                     </button>
@@ -138,11 +149,11 @@
             </div>
         </div>
 
-        <!-- PROGRESSO GERAL -->
+        <!-- RESUMO OPERACIONAL -->
         <div id="dashboardSection" class="bg-white rounded-xl shadow-sm border border-slate-200 p-5 hidden">
             <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
-                <h2 class="text-base font-bold text-slate-800"><i class="fa-solid fa-chart-pie text-blue-600 mr-2"></i> Resumo Operacional de Romaneios</h2>
-                <div class="flex gap-2 items-center">
+                <h2 class="text-base font-bold text-slate-800"><i class="fa-solid fa-chart-pie text-blue-700 mr-2"></i> Resumo Geral de Romaneios</h2>
+                <div class="flex flex-wrap gap-2 items-center">
                     <span id="badgeMultiLoteResumo" class="text-xs font-bold px-3 py-1 rounded-full bg-purple-100 text-purple-800 hidden"></span>
                     <span id="badgeJaAtendidos" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-700"></span>
                 </div>
@@ -150,11 +161,11 @@
             
             <div class="mb-4">
                 <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-xs font-medium text-slate-700">Progresso de Arquivamento: <span id="percentText" class="font-bold text-blue-600 text-sm">0%</span></span>
-                    <span class="text-xs font-medium text-slate-500"><span id="itensArquivadosText">0</span> de <span id="itensTotalText">0</span> linhas arquivadas</span>
+                    <span class="text-xs font-medium text-slate-700">Progresso de Arquivamento: <span id="percentText" class="font-bold text-blue-700 text-sm">0%</span></span>
+                    <span class="text-xs font-medium text-slate-500"><span id="itensArquivadosText">0</span> de <span id="itensTotalText">0</span> linhas pendentes arquivadas</span>
                 </div>
                 <div class="w-full bg-slate-200 rounded-full h-3">
-                    <div id="progressBar" class="bg-blue-600 h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    <div id="progressBar" class="bg-blue-700 h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
                 </div>
             </div>
 
@@ -163,9 +174,9 @@
                     <p class="text-[11px] text-slate-500 uppercase font-bold">Total de Romaneios</p>
                     <p id="totalRomaneios" class="text-2xl font-bold text-slate-800">0</p>
                 </div>
-                <div onclick="abrirModalProgresso('concluidos')" class="bg-green-50 p-3 rounded-lg border border-green-200 cursor-pointer hover:bg-green-100 transition">
-                    <p class="text-[11px] text-green-700 uppercase font-bold">100% Concluídos / Atendidos</p>
-                    <p id="romaneiosConcluidos" class="text-2xl font-bold text-green-700">0</p>
+                <div onclick="abrirModalProgresso('concluidos')" class="bg-emerald-50 p-3 rounded-lg border border-emerald-200 cursor-pointer hover:bg-emerald-100 transition">
+                    <p class="text-[11px] text-emerald-700 uppercase font-bold">100% Atendidos / Concluídos</p>
+                    <p id="romaneiosConcluidos" class="text-2xl font-bold text-emerald-700">0</p>
                 </div>
                 <div onclick="abrirModalProgresso('pendentes')" class="bg-orange-50 p-3 rounded-lg border border-orange-200 cursor-pointer hover:bg-orange-100 transition">
                     <p class="text-[11px] text-orange-700 uppercase font-bold">Com Pendências</p>
@@ -177,11 +188,11 @@
         <!-- TABELA PRINCIPAL DE SEPARAÇÃO -->
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden flex flex-col h-[620px]">
             <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-3">
-                <div class="flex items-center gap-3">
-                    <h2 class="text-lg font-bold text-slate-800"><i class="fa-solid fa-table-list text-blue-600 mr-2"></i> Tabela de Separação</h2>
+                <div class="flex flex-wrap items-center gap-3">
+                    <h2 class="text-lg font-bold text-slate-800"><i class="fa-solid fa-table-list text-blue-700 mr-2"></i> Tabela de Separação</h2>
                     <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-white px-3 py-1.5 rounded-lg border border-slate-300 cursor-pointer">
                         <input type="checkbox" id="chkSomentePendentes" checked onchange="applyFilters()" class="rounded text-blue-600">
-                        Mostrar apenas pendentes (Qtd &gt; 0)
+                        Exibir somente pendentes (Qtd &gt; 0)
                     </label>
                 </div>
 
@@ -189,7 +200,7 @@
                     <select id="selectLoteDestino" class="border-slate-300 rounded text-xs p-1.5 focus:ring-blue-500">
                         <option value="novo">✨ Criar Novo Lote</option>
                     </select>
-                    <button onclick="arquivarLote()" class="bg-blue-600 text-white px-3 py-1.5 rounded text-xs font-bold hover:bg-blue-700 transition flex items-center">
+                    <button onclick="arquivarLote()" class="bg-blue-700 text-white px-3 py-1.5 rounded text-xs font-bold hover:bg-blue-800 transition flex items-center">
                         <i class="fa-solid fa-box-archive mr-1.5"></i> Arquivar Visíveis
                     </button>
                     <button onclick="limparFiltros()" class="bg-slate-200 text-slate-700 px-3 py-1.5 rounded text-xs font-semibold hover:bg-slate-300 transition">
@@ -222,10 +233,10 @@
                             <th class="px-2 py-2 text-left font-bold text-slate-600">
                                 Endereço <input type="text" oninput="applyFilters()" id="fEndereco" class="mt-1 w-full border border-slate-300 rounded p-1 text-xs font-normal" placeholder="V16-56...">
                             </th>
-                            <th class="px-2 py-2 text-left font-bold text-blue-700 bg-blue-50/50">
+                            <th class="px-2 py-2 text-left font-bold text-blue-800 bg-blue-50/50">
                                 Base <input type="text" oninput="applyFilters()" id="fBase" class="mt-1 w-full border border-blue-300 rounded p-1 text-xs font-normal" placeholder="Ex: V16">
                             </th>
-                            <th class="px-2 py-2 text-left font-bold text-blue-700 bg-blue-50/50">
+                            <th class="px-2 py-2 text-left font-bold text-blue-800 bg-blue-50/50">
                                 Tipo
                                 <select onchange="applyFilters()" id="fTipo" class="mt-1 w-full border border-blue-300 rounded p-1 text-xs font-normal">
                                     <option value="">Todos</option>
@@ -236,10 +247,10 @@
                                     <option value="VW">VW</option>
                                 </select>
                             </th>
-                            <th class="px-2 py-2 text-left font-bold text-purple-700 bg-purple-50/50">
+                            <th class="px-2 py-2 text-left font-bold text-purple-800 bg-purple-50/50">
                                 Lote Estoque <input type="text" oninput="applyFilters()" id="fLote" class="mt-1 w-full border border-purple-300 rounded p-1 text-xs font-normal" placeholder="Lote...">
                             </th>
-                            <th class="px-2 py-2 text-center font-bold text-emerald-700 bg-emerald-50/60">Qtd Pendente</th>
+                            <th class="px-2 py-2 text-center font-bold text-emerald-800 bg-emerald-50/60">Qtd Pendente</th>
                             <th class="px-2 py-2 text-left font-bold text-slate-600">
                                 Status
                                 <select onchange="applyFilters()" id="fStatus" class="mt-1 w-full border border-slate-300 rounded p-1 text-xs font-normal">
@@ -260,16 +271,16 @@
             </div>
             <div class="p-2.5 bg-slate-50 border-t border-slate-200 text-xs font-semibold text-slate-600 flex justify-between">
                 <span id="recordCount">0 itens visíveis</span>
-                <span class="text-blue-600">Exportações incluem apenas Romaneio + Qtd Pendente</span>
+                <span class="text-blue-700">Exportações incluem apenas Romaneio + Qtd Pendente</span>
             </div>
         </div>
 
         <!-- QUADRO DE LOTES PERSONALIZADOS ARQUIVADOS -->
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-10">
-            <h2 class="text-lg font-bold text-slate-800 mb-4"><i class="fa-solid fa-boxes-packing text-orange-600 mr-2"></i> Lotes Personalizados Arquivados</h2>
+            <h2 class="text-lg font-bold text-slate-800 mb-4"><i class="fa-solid fa-boxes-packing text-red-600 mr-2"></i> Lotes Personalizados Arquivados</h2>
             <div id="lotesContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div class="p-6 border-2 border-dashed border-slate-300 rounded-lg text-center text-slate-400 col-span-full">
-                    Nenhum lote personalizado arquivado ainda. Use os botões acima para exportar Bloco 1 e Bloco 2 diretamente ou arquive filtros específicos aqui.
+                    Nenhum lote personalizado arquivado ainda. Use os botões de Bloco 1 e Bloco 2 acima ou arquive filtros específicos aqui.
                 </div>
             </div>
         </div>
@@ -336,11 +347,7 @@
             else if (base.startsWith('VY')) tipo = 'VY';
             else if (base.startsWith('VW')) tipo = 'VW';
 
-            // Definição de Bloco 1 vs Bloco 2
-            // Bloco 1: Nível Alto (A) e áreas especiais (VX, VY, VW)
-            // Bloco 2: Nível Baixo (B) e demais endereços de piso
             const bloco = (tipo === 'A' || tipo === 'VX' || tipo === 'VY' || tipo === 'VW') ? 'BLOCO 1' : 'BLOCO 2';
-
             return { base, tipo, bloco };
         }
 
@@ -365,7 +372,7 @@
             return Math.max(0, qtdePedida - qtdeAtendida);
         }
 
-        // LEITURA DOS ARQUIVOS
+        // LEITURA DAS PLANILHAS
         document.getElementById('fileRessuprimento').addEventListener('change', function(e) {
             const file = e.target.files[0];
             if (!file) return;
@@ -374,7 +381,7 @@
                 const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array', cellDates: true });
                 const ws = wb.Sheets[wb.SheetNames[0]];
                 rawRessuprimento = XLSX.utils.sheet_to_json(ws).filter(r => r['Romaneio']);
-                document.getElementById('statusRes').innerHTML = `<span class="text-blue-600 font-semibold"><i class="fa-solid fa-check"></i> ${rawRessuprimento.length} linhas carregadas</span>`;
+                document.getElementById('statusRes').innerHTML = `<span class="text-blue-700 font-semibold"><i class="fa-solid fa-check"></i> ${rawRessuprimento.length} linhas carregadas</span>`;
                 executarMotorAlocacao();
             };
             reader.readAsArrayBuffer(file);
@@ -388,7 +395,7 @@
                 const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array', cellDates: true });
                 const ws = wb.Sheets[wb.SheetNames[0]];
                 rawEstoque = XLSX.utils.sheet_to_json(ws).filter(r => r['Produto'] && r['Localizador']);
-                document.getElementById('statusEst').innerHTML = `<span class="text-emerald-600 font-semibold"><i class="fa-solid fa-check"></i> ${rawEstoque.length} registros de estoque carregados</span>`;
+                document.getElementById('statusEst').innerHTML = `<span class="text-emerald-700 font-semibold"><i class="fa-solid fa-check"></i> ${rawEstoque.length} registros de estoque carregados</span>`;
                 if (rawRessuprimento.length > 0) executarMotorAlocacao();
             };
             reader.readAsArrayBuffer(file);
@@ -470,7 +477,6 @@
                     QtdePendenteNorm: qtdePendente
                 };
 
-                // Se já foi atendido / conferido / cancelado (saldo pendente == 0), não consome lote nem entra como pendente
                 if (qtdePendente <= 0) {
                     totalJaAtendidos++;
                     globalData.push({
@@ -531,7 +537,7 @@
                     return;
                 }
 
-                // Vários lotes com saldo positivo no mesmo endereço -> divide respeitando os saldos
+                // Divisão automática quando existem vários lotes com saldo positivo no mesmo endereço
                 let restante = qtdePendente;
                 let lotesUsados = 0;
 
@@ -583,7 +589,6 @@
             atualizarInterfaceCompleta();
         }
 
-        // ATUALIZA CONTADORES DE BLOCO 1 E BLOCO 2 (SOMENTE PENDENTES)
         function atualizarCardsBlocos() {
             ['BLOCO 1', 'BLOCO 2'].forEach(blocoNome => {
                 const pendentesBloco = globalData.filter(r => r.Bloco === blocoNome && r.QtdePendenteNorm > 0 && r.QtdeAlocada > 0);
@@ -603,12 +608,11 @@
             applyFilters();
         }
 
-        // AGRUPA ROMANEIOS PENDENTES (EVITA DUPLICAR ROMANEIOS JÁ ATENDIDOS)
+        // CONSOLIDA APENAS ROMANEIOS COM QUANTIDADE PENDENTE > 0
         function obterResumoPendentesPorRomaneio(itens) {
             const mapaRomaneios = new Map();
 
             itens.forEach(row => {
-                // Ignora linhas já atendidas ou sem pendência
                 if (row.QtdePendenteNorm <= 0 || row.QtdeAlocada <= 0) return;
 
                 const rom = row.RomaneioNorm;
@@ -627,13 +631,13 @@
             return Array.from(mapaRomaneios.values());
         }
 
-        // EXPORTAÇÃO EXCEL: APENAS ROMANEIO E QUANTIDADE PENDENTE
+        // EXPORTAÇÃO EXCEL (.xls) — SOMENTE ROMANEIO E QUANTIDADE PENDENTE
         function exportarBlocoExcel(blocoNome) {
             const itensBloco = globalData.filter(r => r.Bloco === blocoNome && r.QtdePendenteNorm > 0 && r.QtdeAlocada > 0);
             const resumoRomaneios = obterResumoPendentesPorRomaneio(itensBloco);
 
             if (resumoRomaneios.length === 0) {
-                alert(`Não há romaneios com quantidade pendente no ${blocoNome}.`);
+                alert(`Não há romaneios pendentes no ${blocoNome}.`);
                 return;
             }
 
@@ -649,13 +653,13 @@
             XLSX.writeFile(workbook, `${blocoNome.replace(' ', '_')}_Romaneios_Pendentes.xls`, { bookType: 'xls' });
         }
 
-        // EXPORTAÇÃO PDF: ROMANEIO + QUANTIDADE PENDENTE + ENDEREÇOS BEM SEPARADOS COM DIVISÓRIAS
+        // EXPORTAÇÃO PDF — ROMANEIO + QTD PENDENTE + ROTEIRO COM DIVISÓRIAS
         function exportarBlocoPDF(blocoNome) {
             const itensBloco = globalData.filter(r => r.Bloco === blocoNome && r.QtdePendenteNorm > 0 && r.QtdeAlocada > 0);
             const resumoRomaneios = obterResumoPendentesPorRomaneio(itensBloco);
 
             if (resumoRomaneios.length === 0) {
-                alert(`Não há romaneios com quantidade pendente no ${blocoNome}.`);
+                alert(`Não há romaneios pendentes no ${blocoNome}.`);
                 return;
             }
 
@@ -670,7 +674,7 @@
             const totalPecas = resumoRomaneios.reduce((acc, r) => acc + r.QtdPendenteTotal, 0);
 
             // Cabeçalho
-            doc.setFillColor(30, 41, 59);
+            doc.setFillColor(185, 28, 28);
             doc.rect(10, 10, 190, 18, 'F');
             doc.setTextColor(255, 255, 255);
             doc.setFontSize(13);
@@ -681,11 +685,11 @@
             doc.setFont('helvetica', 'normal');
             doc.text(`Gerado em: ${dataHora}   |   Romaneios Pendentes: ${resumoRomaneios.length}   |   Total Pendente: ${totalPecas} un.`, 14, 24);
 
-            // Tabela 1: Resumo Consolidado (Somente Romaneio e Qtd Pendente)
+            // Seção 1: Resumo Consolidado (Somente Romaneio e Qtd Pendente)
             doc.setTextColor(15, 23, 42);
             doc.setFontSize(10);
             doc.setFont('helvetica', 'bold');
-            doc.text('1. RESUMO DE ROMANEIOS PENDENTES', 10, 35);
+            doc.text('1. ROMANEIOS PENDENTES (CONSOLIDADO)', 10, 35);
 
             doc.autoTable({
                 startY: 38,
@@ -698,7 +702,7 @@
                 ]),
                 theme: 'grid',
                 headStyles: {
-                    fillColor: [37, 99, 235],
+                    fillColor: [30, 58, 138],
                     textColor: 255,
                     fontStyle: 'bold',
                     halign: 'center',
@@ -719,13 +723,12 @@
                 }
             });
 
-            // Tabela 2: Roteiro de Separação com Divisórias Claras entre Endereço, Lote e Quantidade
+            // Seção 2: Roteiro Detalhado com Divisórias Claras entre Endereço, Lote e Quantidade
             const yDetalhe = doc.lastAutoTable.finalY + 10;
             doc.setFontSize(10);
             doc.setFont('helvetica', 'bold');
-            doc.text('2. ROTEIRO DE SEPARAÇÃO (COM DIVISÓRIAS POR ENDEREÇO E ROMANEIO)', 10, yDetalhe);
+            doc.text('2. ROTEIRO DE SEPARAÇÃO (COM DIVISÓRIAS POR ENDEREÇO E QUANTIDADE)', 10, yDetalhe);
 
-            // Ordena por Endereço e depois por Romaneio
             const ordenados = [...itensDetalhados].sort((a, b) =>
                 (a.EndNorm || '').localeCompare(b.EndNorm || '') || (a.RomaneioNorm || '').localeCompare(b.RomaneioNorm || '')
             );
@@ -750,7 +753,7 @@
                     fontSize: 8,
                     fontStyle: 'bold',
                     halign: 'center',
-                    lineWidth: 0.4,
+                    lineWidth: 0.45,
                     lineColor: [15, 23, 42]
                 },
                 bodyStyles: {
@@ -758,7 +761,7 @@
                     textColor: [15, 23, 42],
                     lineWidth: 0.4,
                     lineColor: [100, 116, 139],
-                    cellPadding: { top: 3, right: 3, bottom: 3, left: 3 },
+                    cellPadding: { top: 3.2, right: 3, bottom: 3.2, left: 3 },
                     valign: 'middle'
                 },
                 alternateRowStyles: {
@@ -772,10 +775,9 @@
                     4: { halign: 'center', fontStyle: 'bold', fillColor: [240, 253, 244], textColor: [21, 128, 61], cellWidth: 28 }
                 },
                 didDrawCell: function(data) {
-                    // Desenha uma linha divisória mais forte abaixo de cada registro para separar visualmente endereço e quantidade
                     if (data.section === 'body') {
-                        doc.setDrawColor(71, 85, 105);
-                        doc.setLineWidth(0.5);
+                        doc.setDrawColor(51, 65, 85);
+                        doc.setLineWidth(0.55);
                         doc.line(data.cell.x, data.cell.y + data.cell.height, data.cell.x + data.cell.width, data.cell.y + data.cell.height);
                     }
                 }
@@ -807,7 +809,7 @@
                             <input type="text" id="simEnd" placeholder="Ex: V19-46-012" class="w-full border rounded p-2 text-sm">
                         </div>
                     </div>
-                    <button onclick="executarSimulacaoManual()" class="bg-blue-600 text-white px-5 py-2 rounded font-semibold text-sm hover:bg-blue-700 transition">
+                    <button onclick="executarSimulacaoManual()" class="bg-blue-700 text-white px-5 py-2 rounded font-semibold text-sm hover:bg-blue-800 transition">
                         <i class="fa-solid fa-play mr-1"></i> Verificar Saldos e Distribuir
                     </button>
                     <div id="resultadoSimulacao" class="mt-4"></div>
@@ -925,11 +927,11 @@
 
                 const blocoBadge = row.Bloco === 'BLOCO 1'
                     ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800">Bloco 1</span>`
-                    : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">Bloco 2</span>`;
+                    : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-800">Bloco 2</span>`;
 
                 tr.innerHTML = `
                     <td class="px-2 py-2 whitespace-nowrap">${blocoBadge}</td>
-                    <td class="px-2 py-2 font-bold text-blue-600 cursor-pointer hover:underline" onclick="abrirDetalhesRomaneio('${row.RomaneioNorm}')">${row.RomaneioNorm}</td>
+                    <td class="px-2 py-2 font-bold text-blue-700 cursor-pointer hover:underline" onclick="abrirDetalhesRomaneio('${row.RomaneioNorm}')">${row.RomaneioNorm}</td>
                     <td class="px-2 py-2">${row.MapaNorm}</td>
                     <td class="px-2 py-2 max-w-[210px] truncate" title="${row.ProdNorm} - ${row.DescNorm}"><b>${row.ProdNorm}</b> - ${row.DescNorm}</td>
                     <td class="px-2 py-2 font-mono text-slate-700">${row.EndNorm}</td>
@@ -1105,7 +1107,7 @@
 
             resumo.forEach(r => {
                 html += `<tr>
-                            <td class="px-4 py-3 font-bold text-blue-600 cursor-pointer hover:underline" onclick="abrirDetalhesRomaneio('${r.Romaneio}')">${r.Romaneio}</td>
+                            <td class="px-4 py-3 font-bold text-blue-700 cursor-pointer hover:underline" onclick="abrirDetalhesRomaneio('${r.Romaneio}')">${r.Romaneio}</td>
                             <td class="px-4 py-3 text-center font-bold text-emerald-700">${r.QtdPendenteTotal} un.</td>
                             <td class="px-4 py-3 text-right">
                                 <button onclick="removerRomaneioDoLote(${loteId}, '${r.Romaneio}')" class="text-red-500 hover:text-red-700 bg-red-50 px-3 py-1 rounded text-xs font-semibold border border-red-100">Remover</button>
@@ -1187,7 +1189,7 @@
                 html += `<tr>
                             <td class="px-4 py-3 font-bold text-slate-700">${item.rom}</td>
                             <td class="px-4 py-3 text-center font-semibold ${item.qtdPendente > 0 ? 'text-orange-600' : 'text-green-600'}">${item.qtdPendente} un.</td>
-                            <td class="px-4 py-3 text-right"><button onclick="abrirDetalhesRomaneio('${item.rom}')" class="text-blue-600 hover:underline">Examinar</button></td>
+                            <td class="px-4 py-3 text-right"><button onclick="abrirDetalhesRomaneio('${item.rom}')" class="text-blue-700 hover:underline">Examinar</button></td>
                          </tr>`;
             });
             html += `</tbody></table>`;
