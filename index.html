@@ -854,6 +854,27 @@
             </div>
           </div>
 
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-2 mt-2">
+            <h3 class="font-bold text-gray-700 text-sm uppercase">Gerações do Período (reimprimir)</h3>
+            <div class="flex gap-2">
+              <button id="btn-rel-pdf-periodo" type="button" class="bg-red-600 text-white px-3 py-1.5 rounded hover:bg-red-700 font-bold text-xs transition"><i class="fas fa-file-pdf mr-1"></i> PDF do período</button>
+              <button id="btn-rel-excel-periodo" type="button" class="bg-green-600 text-white px-3 py-1.5 rounded hover:bg-green-700 font-bold text-xs transition"><i class="fas fa-file-excel mr-1"></i> Excel do período</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto border rounded max-h-48">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-gray-100 text-gray-700 sticky top-0">
+                <tr>
+                  <th class="p-2 border-b">DATA / HORA</th>
+                  <th class="p-2 border-b">ETIQUETAS</th>
+                  <th class="p-2 border-b">UNIDADES</th>
+                  <th class="p-2 border-b text-center">REIMPRIMIR</th>
+                </tr>
+              </thead>
+              <tbody id="relatorio-geracoes-corpo"></tbody>
+            </table>
+          </div>
+
           <h3 class="font-bold text-gray-700 border-b pb-2 mt-2 text-sm uppercase">Detalhamento dos Apontamentos</h3>
           <div class="overflow-x-auto border rounded max-h-64">
             <table class="w-full text-xs text-left">
@@ -1351,28 +1372,8 @@
       }
     }
 
-    async function salvarListaEtiquetasNaNuvem() {
-      try {
-        await setDoc(doc(db, CLOUD_COLLECTION, "lista_etiquetas_ativa"), {
-          updatedAt: Date.now(),
-          itens: etiquetasExportar.map(e => ({
-            ROMANEIO: e.ROMANEIO || "",
-            CÓDIGO: e.CÓDIGO,
-            "CÓD. LOCALIZADOR": e["CÓD. LOCALIZADOR"],
-            DESCRIÇÃO: e.DESCRIÇÃO,
-            QTD: e.QTD,
-            ENDEREÇO: e.ENDEREÇO,
-            LOTE: e.LOTE,
-            VALIDADE: e.VALIDADE,
-            _chaveSaldo: e._chaveSaldo,
-            _lote: e._lote,
-            _validade: e._validade
-          }))
-        });
-      } catch (e) {
-        console.warn("Erro ao sincronizar lista de etiquetas:", e);
-      }
-    }
+    // OBS: a lista de etiquetas em edição fica SOMENTE na tela (memória). Só o histórico
+    // gerado ao clicar em "Exportar" é gravado no Firebase (coleção historico_etiquetas).
 
     // =========================================================================
     // PERSISTÊNCIA LOCAL (INDEXEDDB) PARA MANTIMENTO DA ÚLTIMA IMPORTAÇÃO
@@ -1718,14 +1719,6 @@
           setCloudStatus('erro', 'Sem conexão com nuvem');
         });
 
-        // Escuta também a lista de etiquetas ativa entre PC e Mobile
-        onSnapshot(doc(db, CLOUD_COLLECTION, "lista_etiquetas_ativa"), (snap) => {
-          if (snap.exists() && Array.isArray(snap.data().itens)) {
-            etiquetasExportar = snap.data().itens;
-            atualizarTabelaEtiquetas(false);
-          }
-        });
-
         // Escuta em tempo real o histórico e configurações do Monitoramento Compra (PC <-> Mobile)
         mcUpdateDashboard();
         onSnapshot(doc(db, CLOUD_COLLECTION, "monitoramento_compra_ativo"), (snap) => {
@@ -1750,7 +1743,8 @@
       await limparTodoCache();
       try {
         await deleteDoc(doc(db, CLOUD_COLLECTION, CLOUD_DOC_ID));
-        await deleteDoc(doc(db, CLOUD_COLLECTION, "lista_etiquetas_ativa"));
+        // remove resquício antigo da lista de etiquetas (não é mais usada)
+        try { await deleteDoc(doc(db, CLOUD_COLLECTION, "lista_etiquetas_ativa")); } catch (_) {}
         ultimoTimestampNuvemAplicado = 0;
         setCloudStatus('idle', 'Nuvem limpa');
       } catch (e) { console.warn(e); }
@@ -2917,7 +2911,7 @@
       atualizarTabelaEtiquetas();
     };
 
-    const atualizarTabelaEtiquetas = (sincronizarNuvem = true) => {
+    const atualizarTabelaEtiquetas = () => {
       const tbody = document.getElementById('tabela-corpo'); tbody.innerHTML = '';
       const isEmpty = etiquetasExportar.length === 0;
       document.getElementById('btn-exportar').disabled = isEmpty;
@@ -2945,9 +2939,6 @@
           <td class="p-3 text-center"><button onclick="removerItemEtiqueta(${index})" title="Remover etiqueta" class="text-red-500 hover:text-red-700 font-bold px-2">X</button></td></tr>`;
       });
       atualizarDashboardEtiquetas();
-      if (sincronizarNuvem) {
-        salvarListaEtiquetasNaNuvem();
-      }
     };
 
     let indexEditandoLote = null;
@@ -3090,7 +3081,7 @@
       }
     }
 
-    function gerarPDFBipagemZebra(listaItens) {
+    function gerarPDFBipagemZebra(listaItens, opts = {}) {
       if (!listaItens || listaItens.length === 0) return;
 
       const { jsPDF } = window.jspdf;
@@ -3101,7 +3092,7 @@
       const marginX = 12;
       const contentWidth = pageWidth - marginX * 2;         // 186mm
 
-      const dataHoraEmissao = new Date().toLocaleString('pt-BR', {
+      const dataHoraEmissao = (opts.dataEmissao instanceof Date ? opts.dataEmissao : new Date()).toLocaleString('pt-BR', {
         day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
       });
 
@@ -3115,7 +3106,7 @@
 
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8);
-        doc.text(`Emissão: ${dataHoraEmissao}  |  Pág. ${numPagina}`, pageWidth - marginX - 3, 16.5, { align: "right" });
+        doc.text(`${opts.reimpressao ? 'Reimpressão - Gerado em' : 'Emissão'}: ${dataHoraEmissao}  |  Pág. ${numPagina}`, pageWidth - marginX - 3, 16.5, { align: "right" });
         doc.setTextColor(0, 0, 0);
       };
 
@@ -3232,7 +3223,7 @@
         cursorY += cardHeight + gapEntreItens;
       });
 
-      doc.save("Etiquetas_Bipagem_Zebra.pdf");
+      doc.save(opts.nomeArquivo || "Etiquetas_Bipagem_Zebra.pdf");
     }
 
     document.getElementById('btn-somente-pdf').addEventListener('click', () => {
@@ -3241,29 +3232,16 @@
       showGlobalAlert("PDF de bipagem (Zebra) gerado com sucesso!", "sucesso");
     });
 
-    document.getElementById('btn-exportar').addEventListener('click', async () => {
-      if (etiquetasExportar.length === 0) return;
-      const btn = document.getElementById('btn-exportar');
-      const originalHtml = btn.innerHTML;
-      btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Salvando...';
-      
-      try {
-        await addDoc(collection(db, "historico_etiquetas"), {
-          data_geracao: serverTimestamp(),
-          total_etiquetas: etiquetasExportar.length,
-          total_unidades: etiquetasExportar.reduce((a, c) => a + c.QTD, 0),
-          produtos: etiquetasExportar.map(e => ({ codigo: e.CÓDIGO, descricao: e.DESCRIÇÃO, quantidade: e.QTD, endereco: e.ENDEREÇO, lote: e.LOTE }))
-        });
-      } catch (e) { console.error(e); } finally { btn.innerHTML = originalHtml; }
-
-      const dadosLimpos = etiquetasExportar.map(e => ({
+    // Gera a planilha Excel (.xls) de etiquetas (usada na exportação e na reimpressão do relatório)
+    function gerarExcelEtiquetas(lista, nomeArquivo) {
+      const dadosLimpos = lista.map(e => ({
         CÓDIGO: e.CÓDIGO,
-        "CÓD. LOCALIZADOR": String(e["CÓD. LOCALIZADOR"]),
+        "CÓD. LOCALIZADOR": String(e["CÓD. LOCALIZADOR"] ?? ""),
         DESCRIÇÃO: e.DESCRIÇÃO,
         QTD: e.QTD,
         ENDEREÇO: e.ENDEREÇO,
-        LOTE: String(e.LOTE),
-        VALIDADE: e.VALIDADE
+        LOTE: String(e.LOTE ?? ""),
+        VALIDADE: e.VALIDADE ?? ""
       }));
 
       const ws = window.XLSX.utils.json_to_sheet(dadosLimpos);
@@ -3282,12 +3260,48 @@
 
       const wb = window.XLSX.utils.book_new();
       window.XLSX.utils.book_append_sheet(wb, ws, "Etiquetas");
-      window.XLSX.writeFile(wb, "Etiquetas_Exportadas.xls", { bookType: 'xls' });
+      window.XLSX.writeFile(wb, nomeArquivo || "Etiquetas_Exportadas.xls", { bookType: 'xls' });
+    }
 
-      // Gera imediatamente o PDF com Romaneio e Cód. Localizador em código de barras
-      gerarPDFBipagemZebra(etiquetasExportar);
+    // Grava o histórico no Firebase SEM travar a exportação (timeout de 10s se estiver offline)
+    async function salvarHistoricoEtiquetasNoFirebase(lista) {
+      const gravacao = addDoc(collection(db, "historico_etiquetas"), {
+        data_geracao: serverTimestamp(),
+        total_etiquetas: lista.length,
+        total_unidades: lista.reduce((a, c) => a + (Number(c.QTD) || 0), 0),
+        produtos: lista.map(e => ({
+          codigo: e.CÓDIGO,
+          descricao: e.DESCRIÇÃO,
+          quantidade: e.QTD,
+          endereco: e.ENDEREÇO,
+          lote: String(e.LOTE ?? ""),
+          validade: String(e.VALIDADE ?? ""),
+          romaneio: String(e.ROMANEIO ?? ""),
+          cod_localizador: String(e["CÓD. LOCALIZADOR"] ?? "")
+        }))
+      });
+      const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 10000));
+      await Promise.race([gravacao, timeout]);
+    }
 
-      showGlobalAlert('Planilha (.xls) e PDF de bipagem Zebra gerados, e histórico salvo no Firebase!', 'sucesso');
+    document.getElementById('btn-exportar').addEventListener('click', () => {
+      if (etiquetasExportar.length === 0) return;
+
+      // Cópia da lista para o histórico (a lista da tela pode mudar depois)
+      const listaSnapshot = etiquetasExportar.map(e => ({ ...e }));
+
+      // 1) PRIMEIRO exporta os arquivos (Excel + PDF) — nunca depende da internet
+      gerarExcelEtiquetas(listaSnapshot, "Etiquetas_Exportadas.xls");
+      gerarPDFBipagemZebra(listaSnapshot);
+      showGlobalAlert('Planilha (.xls) e PDF de bipagem Zebra gerados! Salvando histórico...', 'sucesso');
+
+      // 2) Depois salva o histórico no Firebase em segundo plano
+      salvarHistoricoEtiquetasNoFirebase(listaSnapshot)
+        .then(() => showGlobalAlert('Histórico salvo no Firebase (disponível no Relatório).', 'sucesso'))
+        .catch(err => {
+          console.error("Erro ao salvar histórico:", err);
+          showGlobalAlert('Arquivos gerados, mas o histórico NÃO foi salvo no Firebase (sem conexão?).', 'erro');
+        });
     });
 
     // =========================================================================
@@ -3307,6 +3321,78 @@
       modalRelatorio.classList.remove('flex');
     });
 
+    // --- Reimpressão a partir do histórico ---
+    let relatorioGeracoes = [];
+
+    function historicoParaItemEtiqueta(prod) {
+      return {
+        ROMANEIO: prod.romaneio || "",
+        CÓDIGO: prod.codigo,
+        "CÓD. LOCALIZADOR": prod.cod_localizador || "",
+        DESCRIÇÃO: prod.descricao,
+        QTD: prod.quantidade,
+        ENDEREÇO: prod.endereco || "",
+        LOTE: prod.lote || "",
+        VALIDADE: prod.validade || ""
+      };
+    }
+
+    function carimboArquivo(d) {
+      const p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
+    }
+
+    function renderizarGeracoesRelatorio() {
+      const tb = document.getElementById('relatorio-geracoes-corpo');
+      tb.innerHTML = '';
+      if (relatorioGeracoes.length === 0) {
+        tb.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-gray-500 italic">Nenhuma geração no período.</td></tr>';
+        return;
+      }
+      relatorioGeracoes.forEach((g, idx) => {
+        const dataStr = g.data.toLocaleDateString('pt-BR') + " " + g.data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        tb.innerHTML += `<tr class="border-b hover:bg-gray-50">
+          <td class="p-2 whitespace-nowrap font-semibold">${dataStr}</td>
+          <td class="p-2">${g.totalEtiquetas}</td>
+          <td class="p-2 font-bold text-blue-700">${g.totalUnidades}</td>
+          <td class="p-2 text-center whitespace-nowrap">
+            <button type="button" onclick="reimprimirGeracao(${idx}, 'pdf')" class="bg-red-600 text-white px-2 py-1 rounded hover:bg-red-700 font-bold mr-1"><i class="fas fa-file-pdf"></i> PDF</button>
+            <button type="button" onclick="reimprimirGeracao(${idx}, 'excel')" class="bg-green-600 text-white px-2 py-1 rounded hover:bg-green-700 font-bold"><i class="fas fa-file-excel"></i> Excel</button>
+          </td></tr>`;
+      });
+    }
+
+    function executarReimpressao(itens, data, tipo, sufixoNome) {
+      if (!itens || itens.length === 0) return showGlobalAlert("Nada para reimprimir.", "erro");
+      const carimbo = carimboArquivo(data);
+      if (tipo === 'pdf') {
+        gerarPDFBipagemZebra(itens, { nomeArquivo: `Etiquetas_Reimpressao_${sufixoNome}${carimbo}.pdf`, dataEmissao: data, reimpressao: true });
+      } else {
+        gerarExcelEtiquetas(itens, `Etiquetas_Reimpressao_${sufixoNome}${carimbo}.xls`);
+      }
+      const semDados = itens.some(i => !i.ROMANEIO && !i["CÓD. LOCALIZADOR"]);
+      if (semDados && tipo === 'pdf') {
+        showGlobalAlert("PDF gerado. Registros antigos não guardaram Romaneio / Cód. Localizador (ficam sem código de barras).", "info");
+      } else {
+        showGlobalAlert(`Reimpressão (${tipo === 'pdf' ? 'PDF' : 'Excel'}) gerada com sucesso!`, "sucesso");
+      }
+    }
+
+    window.reimprimirGeracao = (idx, tipo) => {
+      const g = relatorioGeracoes[idx];
+      if (!g) return;
+      executarReimpressao(g.itens, g.data, tipo, '');
+    };
+
+    document.getElementById('btn-rel-pdf-periodo').addEventListener('click', () => {
+      const itens = relatorioGeracoes.flatMap(g => g.itens);
+      executarReimpressao(itens, new Date(), 'pdf', 'Periodo_');
+    });
+    document.getElementById('btn-rel-excel-periodo').addEventListener('click', () => {
+      const itens = relatorioGeracoes.flatMap(g => g.itens);
+      executarReimpressao(itens, new Date(), 'excel', 'Periodo_');
+    });
+
     document.getElementById('btn-buscar-relatorio').addEventListener('click', async () => {
       const dataInicio = document.getElementById('filtro-data-inicio').value;
       const dataFim = document.getElementById('filtro-data-fim').value;
@@ -3314,7 +3400,8 @@
 
       const statusMsg = document.getElementById('relatorio-status');
       const painelResultados = document.getElementById('relatorio-resultados');
-      statusMsg.classList.remove('hidden');
+      statusMsg.textContent = "Buscando dados no servidor...";
+      statusMsg.classList.remove('hidden', 'text-red-600');
       painelResultados.classList.add('hidden');
 
       try {
@@ -3324,15 +3411,24 @@
         const querySnapshot = await getDocs(q);
 
         let somaTotalUnidades = 0; let somaTotalEtiquetas = 0; let setoresRelatorio = {}; const listaDetalhamento = [];
+        relatorioGeracoes = [];
 
-        querySnapshot.forEach((doc) => {
-          const dados = doc.data();
+        querySnapshot.forEach((docSnap) => {
+          const dados = docSnap.data();
           somaTotalUnidades += dados.total_unidades || 0;
           somaTotalEtiquetas += dados.total_etiquetas || 0;
           const dataDoc = dados.data_geracao ? dados.data_geracao.toDate() : new Date();
           const dataStr = dataDoc.toLocaleDateString('pt-BR') + " " + dataDoc.toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'});
 
           if (dados.produtos && Array.isArray(dados.produtos)) {
+            // Guarda a geração completa para permitir reimpressão em PDF / Excel
+            relatorioGeracoes.push({
+              id: docSnap.id,
+              data: dataDoc,
+              totalEtiquetas: dados.total_etiquetas || dados.produtos.length,
+              totalUnidades: dados.total_unidades || 0,
+              itens: dados.produtos.map(prod => historicoParaItemEtiqueta(prod))
+            });
             dados.produtos.forEach(prod => {
               const setor = prod.endereco ? prod.endereco.split('-')[0] : 'N/D';
               setoresRelatorio[setor] = (setoresRelatorio[setor] || 0) + prod.quantidade;
@@ -3342,6 +3438,8 @@
         });
 
         listaDetalhamento.sort((a, b) => b.timestamp - a.timestamp);
+        relatorioGeracoes.sort((a, b) => b.data.getTime() - a.data.getTime());
+        renderizarGeracoesRelatorio();
         document.getElementById('rel-total-unidades').textContent = somaTotalUnidades;
         document.getElementById('rel-total-etiquetas').textContent = somaTotalEtiquetas;
 
