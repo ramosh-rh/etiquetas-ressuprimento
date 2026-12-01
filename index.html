@@ -35,8 +35,13 @@
         </div>
       </div>
 
-      <!-- Navegação por Abas -->
-      <nav class="flex flex-wrap bg-blue-950 p-1 rounded-lg border border-blue-700 gap-1">
+      <!-- Status Nuvem + Navegação por Abas -->
+      <div class="flex flex-col sm:flex-row items-center gap-2.5">
+        <div id="cloud-sync-badge" class="flex items-center gap-1.5 bg-blue-950/90 border border-blue-700 px-3 py-1.5 rounded-lg text-xs text-blue-200" title="Sincronização automática entre PC e Celular via Firebase">
+          <i id="cloud-sync-icon" class="fas fa-cloud text-blue-400"></i>
+          <span id="cloud-sync-text">Conectando nuvem...</span>
+        </div>
+        <nav class="flex flex-wrap bg-blue-950 p-1 rounded-lg border border-blue-700 gap-1">
         <button id="tab-btn-mapa" onclick="switchTab('mapa')" class="px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 bg-blue-600 text-white shadow">
           <i class="fas fa-chart-pie"></i> Mapa de Atendimento
         </button>
@@ -47,6 +52,7 @@
           <i class="fas fa-tags"></i> Gerador de Etiquetas
         </button>
       </nav>
+      </div>
     </div>
   </header>
 
@@ -871,7 +877,7 @@
   <!-- ===================================================================== -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.5.2/firebase-app.js";
-    import { getFirestore, collection, addDoc, serverTimestamp, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.5.2/firebase-firestore.js";
+    import { getFirestore, collection, addDoc, serverTimestamp, query, where, getDocs, doc, setDoc, getDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.5.2/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCyURjYydkNxRRqP0CUMakqVWAXRVhqabM",
@@ -884,6 +890,182 @@
 
     const app = initializeApp(firebaseConfig);
     const db = getFirestore(app);
+
+    // =========================================================================
+    // SINCRONIZAÇÃO EM NUVEM (FIREBASE) + CACHE LOCAL (INDEXEDDB) PC & MOBILE
+    // =========================================================================
+    const CLOUD_COLLECTION = "wms_estado_compartilhado";
+    const CLOUD_DOC_ID = "base_ativa_atual";
+    let ultimoTimestampNuvemAplicado = 0;
+
+    function setCloudStatus(estado, texto) {
+      const icon = document.getElementById('cloud-sync-icon');
+      const label = document.getElementById('cloud-sync-text');
+      if (!icon || !label) return;
+      label.textContent = texto;
+      if (estado === 'ok') {
+        icon.className = "fas fa-cloud-check text-green-400";
+        if (!icon.classList.contains('fa-check-circle')) icon.className = "fas fa-check-circle text-green-400";
+      } else if (estado === 'syncing') {
+        icon.className = "fas fa-sync-alt fa-spin text-amber-300";
+      } else if (estado === 'erro') {
+        icon.className = "fas fa-exclamation-triangle text-red-400";
+      } else {
+        icon.className = "fas fa-cloud text-blue-300";
+      }
+    }
+
+    // Compacta JSON em Base64 usando CompressionStream ('gzip') para caber com folga no Firestore (< 1MB)
+    async function compactarObjetoParaNuvem(obj) {
+      const jsonStr = JSON.stringify(obj);
+      if (typeof CompressionStream !== 'undefined') {
+        const encoder = new TextEncoder();
+        const stream = new ReadableStream({
+          start(controller) {
+            controller.enqueue(encoder.encode(jsonStr));
+            controller.close();
+          }
+        }).pipeThrough(new CompressionStream('gzip'));
+        const buf = await new Response(stream).arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let binary = '';
+        const chunkSize = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+        }
+        return { gzip: true, data: btoa(binary) };
+      }
+      return { gzip: false, data: jsonStr };
+    }
+
+    async function descompactarObjetoDaNuvem(payload) {
+      if (!payload || !payload.data) return null;
+      if (payload.gzip && typeof DecompressionStream !== 'undefined') {
+        const binary = atob(payload.data);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        const stream = new ReadableStream({
+          start(controller) {
+            controller.enqueue(bytes);
+            controller.close();
+          }
+        }).pipeThrough(new DecompressionStream('gzip'));
+        const text = await new Response(stream).text();
+        return JSON.parse(text);
+      }
+      return typeof payload.data === 'string' ? JSON.parse(payload.data) : payload.data;
+    }
+
+    // Converte datas nativas para string ISO antes de serializar para nuvem e restaura datas ao carregar
+    function serializarLinhasPlanilha(rows) {
+      return (rows || []).map(r => {
+        const copy = {};
+        for (const k in r) {
+          const v = r[k];
+          if (v instanceof Date && !isNaN(v.getTime())) {
+            copy[k] = { __isDate: true, iso: v.toISOString() };
+          } else {
+            copy[k] = v;
+          }
+        }
+        return copy;
+      });
+    }
+
+    function desserializarLinhasPlanilha(rows) {
+      return (rows || []).map(r => {
+        const copy = {};
+        for (const k in r) {
+          const v = r[k];
+          if (v && typeof v === 'object' && v.__isDate && v.iso) {
+            copy[k] = new Date(v.iso);
+          } else {
+            copy[k] = v;
+          }
+        }
+        return copy;
+      });
+    }
+
+    async function salvarEstadoCompletoNaNuvem(dataRes, dataSaldo, dataEstAtual, metaRes, metaSaldo, metaEstAtual) {
+      try {
+        setCloudStatus('syncing', 'Sincronizando PC/Mobile...');
+        const agoraTs = Date.now();
+        ultimoTimestampNuvemAplicado = agoraTs;
+
+        // Enxuga apenas as colunas necessárias para os cálculos e etiquetas ficarem ultra-leves na nuvem
+        const colsRes = ['PRODUTO', 'ENDERECO', 'ROMANEIO', 'DESCRICAO', 'QTDE PEDIDA', 'QTDE ATENDIDA', 'SALDO PENDENTE', 'QTDE N ATENDIDA', 'QTDE PEDIDA CX', 'MAPA', 'QTD'];
+        const colsSaldo = ['PRODUTO', 'LOCALIZADOR', 'TIPO LOCALIZADOR', 'PICKING', 'SALDO', 'LOTE', 'VALIDADE', 'CODIGO LOCALIZADOR'];
+        const colsEst = ['PRODUTO', 'PICKING', 'SALDO'];
+
+        const filtrarCols = (arr, cols) => (arr || []).map(row => {
+          const obj = {};
+          cols.forEach(c => {
+            if (row[c] !== undefined && row[c] !== "") obj[c] = row[c];
+          });
+          return obj;
+        });
+
+        const pacote = {
+          res: serializarLinhasPlanilha(filtrarCols(dataRes, colsRes)),
+          saldo: serializarLinhasPlanilha(filtrarCols(dataSaldo, colsSaldo)),
+          estAtual: serializarLinhasPlanilha(filtrarCols(dataEstAtual, colsEst)),
+          metaRes,
+          metaSaldo,
+          metaEstAtual,
+          regrasPrefixo: regrasCustomizadasPrefixo || {}
+        };
+
+        const compactado = await compactarObjetoParaNuvem(pacote);
+
+        // Verifica tamanho aproximado (limite do Firestore é 1.048.576 bytes)
+        const tamanhoBytes = new Blob([compactado.data]).size;
+        if (tamanhoBytes > 950000) {
+          setCloudStatus('erro', 'Base muito grande p/ nuvem (salvo local)');
+          console.warn("Tamanho excedeu 950KB:", tamanhoBytes);
+          return false;
+        }
+
+        await setDoc(doc(db, CLOUD_COLLECTION, CLOUD_DOC_ID), {
+          updatedAt: agoraTs,
+          gzip: compactado.gzip,
+          data: compactado.data,
+          metaRes: metaRes || null,
+          metaSaldo: metaSaldo || null,
+          metaEstAtual: metaEstAtual || null
+        });
+
+        setCloudStatus('ok', `Sincronizado (${metaRes?.dataHora || 'Agora'})`);
+        return true;
+      } catch (err) {
+        console.error("Erro ao salvar na nuvem:", err);
+        setCloudStatus('erro', 'Offline (Salvo no aparelho)');
+        return false;
+      }
+    }
+
+    async function salvarListaEtiquetasNaNuvem() {
+      try {
+        await setDoc(doc(db, CLOUD_COLLECTION, "lista_etiquetas_ativa"), {
+          updatedAt: Date.now(),
+          itens: etiquetasExportar.map(e => ({
+            ROMANEIO: e.ROMANEIO || "",
+            CÓDIGO: e.CÓDIGO,
+            "CÓD. LOCALIZADOR": e["CÓD. LOCALIZADOR"],
+            DESCRIÇÃO: e.DESCRIÇÃO,
+            QTD: e.QTD,
+            ENDEREÇO: e.ENDEREÇO,
+            LOTE: e.LOTE,
+            VALIDADE: e.VALIDADE,
+            _chaveSaldo: e._chaveSaldo,
+            _lote: e._lote,
+            _validade: e._validade
+          }))
+        });
+      } catch (e) {
+        console.warn("Erro ao sincronizar lista de etiquetas:", e);
+      }
+    }
 
     // =========================================================================
     // PERSISTÊNCIA LOCAL (INDEXEDDB) PARA MANTIMENTO DA ÚLTIMA IMPORTAÇÃO
@@ -1147,11 +1329,13 @@
       statusEl.className = "text-xs font-bold text-green-700 mr-1";
     }
 
-    // Carregar automaticamente a última importação salva ao abrir a página
+    // Carregar automaticamente do cache local e sincronizar em tempo real com a nuvem (PC <-> Mobile)
     window.addEventListener('DOMContentLoaded', async () => {
       const cacheRes = await lerCachePlanilha("ultima_ressup");
       const cacheSaldo = await lerCachePlanilha("ultimo_saldo");
       const cacheEstAtual = await lerCachePlanilha("ultimo_estoque_atual");
+      const cacheMetaTs = await lerCachePlanilha("ultimo_cloud_ts");
+      if (cacheMetaTs) ultimoTimestampNuvemAplicado = cacheMetaTs;
 
       if (cacheRes && cacheSaldo && cacheRes.rows && cacheSaldo.rows) {
         aplicarBasesNosModulos(
@@ -1161,32 +1345,87 @@
           cacheRes.meta,
           cacheSaldo.meta,
           cacheEstAtual ? cacheEstAtual.meta : null,
-          "Última importação restaurada automaticamente!"
+          "Base carregada! Verificando nuvem..."
         );
-      } else {
-        if (cacheRes && cacheRes.rows) {
-          document.getElementById('badge-ressup').textContent = `${cacheRes.rows.length} (Salvo)`;
-          document.getElementById('badge-ressup').className = "text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800 shrink-0";
-          document.getElementById('saved-info-ressup').textContent = `${cacheRes.meta.nome}`;
-          document.getElementById('btn-limpar-cache').classList.remove('hidden');
-        }
-        if (cacheSaldo && cacheSaldo.rows) {
-          document.getElementById('badge-saldo').textContent = `${cacheSaldo.rows.length} (Salvo)`;
-          document.getElementById('badge-saldo').className = "text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800 shrink-0";
-          document.getElementById('saved-info-saldo').textContent = `${cacheSaldo.meta.nome}`;
-          document.getElementById('btn-limpar-cache').classList.remove('hidden');
-        }
-        if (cacheEstAtual && cacheEstAtual.rows) {
-          document.getElementById('badge-estoque-atual').textContent = `${cacheEstAtual.rows.length} (Salvo)`;
-          document.getElementById('badge-estoque-atual').className = "text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800 shrink-0";
-          document.getElementById('saved-info-estoque-atual').textContent = `${cacheEstAtual.meta.nome}`;
-          document.getElementById('btn-limpar-cache').classList.remove('hidden');
-        }
+      }
+
+      // Escuta em tempo real a base compartilhada no Firebase (atualiza automaticamente PC e Mobile!)
+      try {
+        onSnapshot(doc(db, CLOUD_COLLECTION, CLOUD_DOC_ID), async (snap) => {
+          if (!snap.exists()) {
+            setCloudStatus('idle', 'Nuvem pronta (aguardando 1º envio)');
+            return;
+          }
+          const cloudData = snap.data();
+          if (!cloudData || !cloudData.data) {
+            setCloudStatus('idle', 'Nuvem vazia');
+            return;
+          }
+
+          const cloudTs = cloudData.updatedAt || 0;
+          setCloudStatus('ok', `Nuvem ativa (${cloudData.metaRes?.dataHora || 'Sincronizado'})`);
+
+          // Só baixa e reprocessa se a versão da nuvem for mais nova que a que está na tela
+          if (cloudTs > ultimoTimestampNuvemAplicado || ressuprimentoGlobal.length === 0) {
+            setCloudStatus('syncing', 'Baixando atualização da nuvem...');
+            const pacote = await descompactarObjetoDaNuvem({ gzip: cloudData.gzip, data: cloudData.data });
+            if (pacote && pacote.res && pacote.saldo) {
+              const rowsRes = desserializarLinhasPlanilha(pacote.res);
+              const rowsSaldo = desserializarLinhasPlanilha(pacote.saldo);
+              const rowsEstAtual = desserializarLinhasPlanilha(pacote.estAtual || []);
+
+              if (pacote.regrasPrefixo && Object.keys(pacote.regrasPrefixo).length > 0) {
+                regrasCustomizadasPrefixo = { ...regrasCustomizadasPrefixo, ...pacote.regrasPrefixo };
+                localStorage.setItem(STORAGE_KEY_REGRAS_SETOR, JSON.stringify(regrasCustomizadasPrefixo));
+                atualizarBadgeRegrasCustom();
+              }
+
+              ultimoTimestampNuvemAplicado = cloudTs;
+              await salvarCachePlanilha("ultima_ressup", { rows: rowsRes, meta: pacote.metaRes });
+              await salvarCachePlanilha("ultimo_saldo", { rows: rowsSaldo, meta: pacote.metaSaldo });
+              if (rowsEstAtual.length > 0) {
+                await salvarCachePlanilha("ultimo_estoque_atual", { rows: rowsEstAtual, meta: pacote.metaEstAtual });
+              }
+              await salvarCachePlanilha("ultimo_cloud_ts", cloudTs);
+
+              aplicarBasesNosModulos(
+                rowsRes,
+                rowsSaldo,
+                rowsEstAtual,
+                pacote.metaRes,
+                pacote.metaSaldo,
+                pacote.metaEstAtual,
+                "Sincronizado automaticamente entre PC e Mobile!"
+              );
+              setCloudStatus('ok', `Sincronizado (${pacote.metaRes?.dataHora || 'Agora'})`);
+            }
+          }
+        }, (err) => {
+          console.warn("Erro no listener da nuvem:", err);
+          setCloudStatus('erro', 'Sem conexão com nuvem');
+        });
+
+        // Escuta também a lista de etiquetas ativa entre PC e Mobile
+        onSnapshot(doc(db, CLOUD_COLLECTION, "lista_etiquetas_ativa"), (snap) => {
+          if (snap.exists() && Array.isArray(snap.data().itens)) {
+            etiquetasExportar = snap.data().itens;
+            atualizarTabelaEtiquetas(false);
+          }
+        });
+      } catch (e) {
+        console.warn("Falha ao iniciar sincronização Firebase:", e);
+        setCloudStatus('erro', 'Modo local ativo');
       }
     });
 
     document.getElementById('btn-limpar-cache').addEventListener('click', async () => {
       await limparTodoCache();
+      try {
+        await deleteDoc(doc(db, CLOUD_COLLECTION, CLOUD_DOC_ID));
+        await deleteDoc(doc(db, CLOUD_COLLECTION, "lista_etiquetas_ativa"));
+        ultimoTimestampNuvemAplicado = 0;
+        setCloudStatus('idle', 'Nuvem limpa');
+      } catch (e) { console.warn(e); }
       document.getElementById('saved-info-ressup').textContent = '';
       document.getElementById('saved-info-saldo').textContent = '';
       document.getElementById('saved-info-estoque-atual').textContent = '';
@@ -1257,8 +1496,14 @@
           metaEstAtual = cacheEstAtual.meta;
         }
 
-        aplicarBasesNosModulos(dataRes, dataSaldo, dataEstAtual, metaRes, metaSaldo, metaEstAtual, "Base atualizada e salva na memória!");
-        showGlobalAlert("Planilhas processadas e salvas na memória do navegador!", "sucesso");
+        aplicarBasesNosModulos(dataRes, dataSaldo, dataEstAtual, metaRes, metaSaldo, metaEstAtual, "Base atualizada! Enviando para nuvem...");
+        const salvouNuvem = await salvarEstadoCompletoNaNuvem(dataRes, dataSaldo, dataEstAtual, metaRes, metaSaldo, metaEstAtual);
+        await salvarCachePlanilha("ultimo_cloud_ts", ultimoTimestampNuvemAplicado);
+        if (salvouNuvem) {
+          showGlobalAlert("Planilhas salvas no PC e na Nuvem! Já estão disponíveis no celular automaticamente.", "sucesso");
+        } else {
+          showGlobalAlert("Planilhas salvas localmente neste aparelho.", "sucesso");
+        }
 
       } catch (err) {
         console.error(err);
@@ -1908,7 +2153,7 @@
       atualizarTabelaEtiquetas();
     };
 
-    const atualizarTabelaEtiquetas = () => {
+    const atualizarTabelaEtiquetas = (sincronizarNuvem = true) => {
       const tbody = document.getElementById('tabela-corpo'); tbody.innerHTML = '';
       const isEmpty = etiquetasExportar.length === 0;
       document.getElementById('btn-exportar').disabled = isEmpty;
@@ -1936,6 +2181,9 @@
           <td class="p-3 text-center"><button onclick="removerItemEtiqueta(${index})" title="Remover etiqueta" class="text-red-500 hover:text-red-700 font-bold px-2">X</button></td></tr>`;
       });
       atualizarDashboardEtiquetas();
+      if (sincronizarNuvem) {
+        salvarListaEtiquetasNaNuvem();
+      }
     };
 
     let indexEditandoLote = null;
