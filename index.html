@@ -20,6 +20,114 @@
     ::-webkit-scrollbar-track { background: #f1f1f1; }
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Estilos exclusivos da aba Monitoramento Compra */
+    #view-compra {
+      --mc-bg: #0b1311;
+      --mc-bg-panel: #111f1c;
+      --mc-bg-card: #162a25;
+      --mc-line: rgba(255,255,255,0.08);
+      --mc-amber: #f5b942;
+      --mc-teal: #3ecf8e;
+      --mc-coral: #ff6b5b;
+      --mc-yellow: #f1c40f;
+      --mc-text: #eef3ef;
+      --mc-text-dim: #8fa89d;
+      background: var(--mc-bg);
+      color: var(--mc-text);
+      border-radius: 0.75rem;
+    }
+    #view-compra .mc-top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 24px;
+      background: var(--mc-bg-panel);
+      border-bottom: 2px solid var(--mc-amber);
+      border-radius: 0.75rem 0.75rem 0 0;
+    }
+    #view-compra .mc-clock {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 20px;
+      color: var(--mc-amber);
+      font-weight: bold;
+    }
+    #view-compra .mc-btn {
+      font-weight: 700;
+      font-size: 12px;
+      text-transform: uppercase;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #view-compra .mc-btn-primary { background: var(--mc-amber); color: #1a1305; }
+    #view-compra .mc-btn-primary:hover { filter: brightness(1.08); }
+    #view-compra .mc-btn-ghost { background: transparent; color: var(--mc-text-dim); border: 1px solid var(--mc-line); }
+    #view-compra .mc-btn-ghost:hover { border-color: var(--mc-teal); color: var(--mc-teal); }
+    #view-compra .mc-btn-tv { background: transparent; color: var(--mc-text); border: 1px solid var(--mc-amber); }
+    #view-compra .mc-btn-tv:hover { background: var(--mc-amber); color: #000; }
+
+    #view-compra .mc-zone-col {
+      background: var(--mc-bg-card);
+      border-radius: 12px;
+      border-top: 5px solid var(--mc-line);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+    }
+    #view-compra .mc-zone-col.baixo { border-top-color: #3ecf8e; }
+    #view-compra .mc-zone-col.alto { border-top-color: #3b82f6; }
+    #view-compra .mc-zone-title { font-size: 26px; font-weight: 800; margin: 0; line-height: 1.1; letter-spacing: 0.5px; }
+    #view-compra .mc-zone-sub { font-family: 'JetBrains Mono', monospace; color: var(--mc-text-dim); font-size: 12px; margin-top: 5px; }
+    #view-compra .mc-status-badge {
+      padding: 6px 12px; border-radius: 30px; font-size: 12px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.5px; display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,0.05);
+    }
+    #view-compra .mc-status-badge.adiantado { color: var(--mc-teal); border: 1px solid var(--mc-teal); background: rgba(62,207,142,0.12); }
+    #view-compra .mc-status-badge.atencao { color: var(--mc-yellow); border: 1px solid var(--mc-yellow); background: rgba(241,196,15,0.12); }
+    #view-compra .mc-status-badge.atrasado { color: var(--mc-coral); border: 1px solid var(--mc-coral); background: rgba(255,107,91,0.12); }
+    #view-compra .mc-real-val { font-size: 48px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+    #view-compra .mc-zone-col.baixo .mc-real-val { color: var(--mc-teal); }
+    #view-compra .mc-zone-col.alto .mc-real-val { color: #3b82f6; }
+    #view-compra .mc-meta-label { font-size: 12px; color: var(--mc-text-dim); text-transform: uppercase; letter-spacing: 0.5px; }
+    #view-compra .mc-meta-val { font-size: 24px; font-weight: 700; color: var(--mc-text); font-variant-numeric: tabular-nums; }
+    #view-compra .mc-delta-pill { display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 4px 10px; background: rgba(255,255,255,0.08); border-radius: 6px; margin-top: 12px; }
+    #view-compra .mc-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+    #view-compra .mc-info-card { background: var(--mc-bg-panel); padding: 12px 14px; border-radius: 8px; border: 1px solid var(--mc-line); }
+    #view-compra .mc-info-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--mc-text-dim); text-transform: uppercase; margin-bottom: 4px; }
+    #view-compra .mc-info-val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    #view-compra .mc-eta-card { margin-top: 14px; background: rgba(255,255,255,0.03); padding: 14px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; border-left: 4px solid var(--mc-text-dim); }
+    #view-compra .mc-eta-card.estouro { border-left-color: var(--mc-coral); background: rgba(255,107,91,0.08); }
+    #view-compra .mc-eta-time { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    #view-compra .mc-eta-risk { color: var(--mc-coral); font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+    #view-compra .mc-history-bar { padding: 16px 24px 24px 24px; background: var(--mc-bg-panel); border-top: 1px solid var(--mc-line); border-radius: 0 0 0.75rem 0.75rem; }
+    #view-compra table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+    #view-compra th, #view-compra td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--mc-line); }
+    #view-compra th { color: var(--mc-text-dim); font-weight: 600; text-transform: uppercase; background: rgba(0,0,0,0.25); }
+
+    /* Modo TV Tela Cheia para Monitoramento Compra */
+    body.modo-tv-compra header,
+    body.modo-tv-compra section#barra-importacao-global { display: none !important; }
+    body.modo-tv-compra #view-compra {
+      max-width: 100% !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border-radius: 0 !important;
+      min-height: 100vh;
+    }
+    body.modo-tv-compra #view-compra .mc-top-bar { position: sticky; top: 0; z-index: 50; border-radius: 0; }
+    body.modo-tv-compra #view-compra .mc-real-val { font-size: 72px; }
+    body.modo-tv-compra #view-compra .mc-meta-val { font-size: 34px; }
+    body.modo-tv-compra #view-compra .mc-info-val { font-size: 24px; }
+    body.modo-tv-compra #view-compra .mc-eta-time { font-size: 30px; }
   </style>
 </head>
 <body class="text-gray-800 min-h-screen flex flex-col">
@@ -51,13 +159,16 @@
         <button id="tab-btn-etiquetas" onclick="switchTab('etiquetas')" class="px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-blue-200 hover:text-white">
           <i class="fas fa-tags"></i> Gerador de Etiquetas
         </button>
+        <button id="tab-btn-compra" onclick="switchTab('compra')" class="px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-amber-300 hover:text-white">
+          <i class="fas fa-shopping-cart"></i> Monitoramento Compra
+        </button>
       </nav>
       </div>
     </div>
   </header>
 
   <!-- Barra Unificada de Importação de Planilhas (Com Memória Persistente) -->
-  <section class="bg-white border-b shadow-sm shrink-0">
+  <section id="barra-importacao-global" class="bg-white border-b shadow-sm shrink-0">
     <div class="max-w-7xl mx-auto px-4 py-4">
       <div class="flex flex-col lg:flex-row items-center justify-between gap-4">
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 w-full lg:w-auto flex-1">
@@ -872,6 +983,202 @@
     </div>
   </div>
 
+
+  <!-- ===================================================================== -->
+  <!-- ABA 4: MONITORAMENTO COMPRA (PAINEL ALTO/BAIXO, RITMO, ETA & TV MODE) -->
+  <!-- ===================================================================== -->
+  <main id="view-compra" class="flex-1 max-w-7xl w-full mx-auto my-4 md:my-6 shadow-xl hidden">
+    <div class="mc-top-bar">
+      <div>
+        <h2 class="text-xl md:text-2xl font-extrabold uppercase tracking-wide text-white flex items-center gap-2">
+          <i class="fas fa-shopping-cart text-amber-400"></i> Monitoramento Compra
+        </h2>
+        <div style="font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--mc-text-dim); margin-top:4px;">
+          REGRAS DE HORÁRIO (Alto: 50% às 19h12 e 50% às 20h12 | Baixo: 20h12 - Intervalo 23h)
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="mc-clock mr-2" id="mcSysClock">--:--</div>
+        <button class="mc-btn mc-btn-tv" id="mcToggleModeBtn">📺 MODO TV (ROLAGEM)</button>
+        <button class="mc-btn mc-btn-ghost" id="mcConfigBtn">⚙ Config Baixo</button>
+        <button class="mc-btn mc-btn-ghost" id="mcClearBtn" title="Limpar Histórico de Hoje">🗑 Limpar Hoje</button>
+        <button class="mc-btn mc-btn-primary" id="mcImportBtn">⇪ Importar Planilha Compra</button>
+        <input type="file" id="mcFileInput" accept=".xlsx,.xls,.csv" class="hidden">
+      </div>
+    </div>
+
+    <!-- Estado Vazio -->
+    <div id="mcEmptyState" class="text-center py-20 px-6" style="color: var(--mc-text-dim);">
+      <i class="fas fa-chart-line text-4xl text-amber-400/60 mb-3"></i>
+      <p class="text-lg font-bold text-white">Aguardando importação da planilha de Compra para iniciar o monitoramento...</p>
+      <p class="text-xs mt-2 opacity-80">Você pode usar o botão <b>"Importar Planilha Compra"</b> acima ou clicar em <b>"Processar Base"</b> na barra superior (os dados também sincronizam automaticamente entre PC e Mobile).</p>
+    </div>
+
+    <!-- Conteúdo Ativo -->
+    <div id="mcTvContent" class="hidden flex-col">
+      <!-- TOTAL GERAL -->
+      <div class="mc-zone-col mx-5 mt-5" style="border-top-color: var(--mc-amber); flex-direction: row; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div>
+          <h3 class="mc-zone-title text-white">TOTAL GERAL DO MAPA</h3>
+          <div class="mc-zone-sub">Soma consolidada do Alto e Baixo • <span id="mcUltimaAtualizacaoTxt">Atualizado agora</span></div>
+        </div>
+        <div style="text-align: right;">
+          <div class="mc-real-val" id="mcTotalReal" style="color: var(--mc-amber);">--%</div>
+          <div class="mc-info-val text-white" id="mcTotalUnidades">-- / -- unidades</div>
+          <div class="mc-info-val" id="mcTotalCaixas" style="font-size:15px; color:var(--mc-amber);">-- / -- caixas</div>
+          <div class="mc-info-val" id="mcTotalItens" style="font-size:15px; color:var(--mc-teal);">-- / -- itens atendidos</div>
+        </div>
+      </div>
+
+      <!-- COLUNAS BAIXO E ALTO -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 p-5">
+        <!-- BAIXO -->
+        <div class="mc-zone-col baixo">
+          <div class="flex justify-between items-start gap-2 mb-3">
+            <div>
+              <h3 class="mc-zone-title text-white">BAIXO</h3>
+              <div class="mc-zone-sub" id="mcBaixoEnderecos">011, 012, 021, 022, 031, 032</div>
+              <div class="mc-zone-sub">Jornada: 20:12 às 05:00 (Pausa: 23h-00h)</div>
+            </div>
+            <div class="mc-status-badge" id="mcBaixoStatus">--</div>
+          </div>
+
+          <div class="flex justify-between items-end mt-2 pb-4" style="border-bottom: 1px solid var(--mc-line);">
+            <div class="mc-real-val" id="mcBaixoReal">--%</div>
+            <div class="text-right">
+              <div class="mc-meta-label">Meta Esperada</div>
+              <div class="mc-meta-val" id="mcBaixoMeta">--%</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="mc-delta-pill" id="mcBaixoDelta">—</div>
+          </div>
+
+          <div class="mc-info-grid">
+            <div class="mc-info-card">
+              <div class="mc-info-label">Unidades</div>
+              <div class="mc-info-val" id="mcBaixoUnidades">-- / --</div>
+            </div>
+            <div class="mc-info-card">
+              <div class="mc-info-label">Caixas</div>
+              <div class="mc-info-val" id="mcBaixoCaixas">-- / --</div>
+            </div>
+            <div class="mc-info-card">
+              <div class="mc-info-label">Itens</div>
+              <div class="mc-info-val" id="mcBaixoItens">-- / --</div>
+              <div class="mc-info-label" style="margin-top:4px;">Atendidos / Pedidos</div>
+            </div>
+            <div class="mc-info-card">
+              <div class="mc-info-label">Ritmo Atual</div>
+              <div class="mc-info-val" id="mcBaixoRitmo">-- un/min</div>
+              <div class="mc-info-label" style="margin-top:6px;">Ritmo em Caixas</div>
+              <div class="mc-info-val" id="mcBaixoRitmoCx" style="font-size:14px;">-- cx/min</div>
+            </div>
+          </div>
+
+          <div class="mc-eta-card" id="mcBaixoEtaCard">
+            <div>
+              <div class="mc-info-label">Previsão de Término</div>
+              <div class="mc-eta-time" id="mcBaixoEta">--:--</div>
+            </div>
+            <div class="mc-eta-risk" id="mcBaixoRisk"></div>
+          </div>
+        </div>
+
+        <!-- ALTO -->
+        <div class="mc-zone-col alto">
+          <div class="flex justify-between items-start gap-2 mb-3">
+            <div>
+              <h3 class="mc-zone-title text-white">ALTO</h3>
+              <div class="mc-zone-sub">Demais Endereços & Exceções</div>
+              <div class="mc-zone-sub">Jornada: 50% às 19:12 e 50% às 20:12 (Pausa: 23h-00h)</div>
+            </div>
+            <div class="mc-status-badge" id="mcAltoStatus">--</div>
+          </div>
+
+          <div class="flex justify-between items-end mt-2 pb-4" style="border-bottom: 1px solid var(--mc-line);">
+            <div class="mc-real-val" id="mcAltoReal">--%</div>
+            <div class="text-right">
+              <div class="mc-meta-label">Meta Esperada</div>
+              <div class="mc-meta-val" id="mcAltoMeta">--%</div>
+            </div>
+          </div>
+
+          <div>
+            <div class="mc-delta-pill" id="mcAltoDelta">—</div>
+          </div>
+
+          <div class="mc-info-grid">
+            <div class="mc-info-card">
+              <div class="mc-info-label">Unidades</div>
+              <div class="mc-info-val" id="mcAltoUnidades">-- / --</div>
+            </div>
+            <div class="mc-info-card">
+              <div class="mc-info-label">Caixas</div>
+              <div class="mc-info-val" id="mcAltoCaixas">-- / --</div>
+            </div>
+            <div class="mc-info-card">
+              <div class="mc-info-label">Itens</div>
+              <div class="mc-info-val" id="mcAltoItens">-- / --</div>
+              <div class="mc-info-label" style="margin-top:4px;">Atendidos / Pedidos</div>
+            </div>
+            <div class="mc-info-card">
+              <div class="mc-info-label">Ritmo Atual</div>
+              <div class="mc-info-val" id="mcAltoRitmo">-- un/min</div>
+              <div class="mc-info-label" style="margin-top:6px;">Ritmo em Caixas</div>
+              <div class="mc-info-val" id="mcAltoRitmoCx" style="font-size:14px;">-- cx/min</div>
+            </div>
+          </div>
+
+          <div class="mc-eta-card" id="mcAltoEtaCard">
+            <div>
+              <div class="mc-info-label">Previsão de Término</div>
+              <div class="mc-eta-time" id="mcAltoEta">--:--</div>
+            </div>
+            <div class="mc-eta-risk" id="mcAltoRisk"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Histórico das atualizações de hoje -->
+      <div class="mc-history-bar">
+        <div class="text-sm font-bold uppercase tracking-wider mb-3" style="color: var(--mc-amber);">
+          <i class="fas fa-history mr-1"></i> Histórico de Atualizações do Turno (Sincronizado PC & Mobile)
+        </div>
+        <div class="overflow-x-auto">
+          <table id="mcHistTable">
+            <thead>
+              <tr>
+                <th>Horário</th>
+                <th>Baixo Realizado</th>
+                <th>Baixo Evolução</th>
+                <th>Alto Realizado</th>
+                <th>Alto Evolução</th>
+                <th>Total Unidades</th>
+                <th>Total Caixas</th>
+                <th>Total Itens</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal Config Códigos BAIXO (Monitoramento Compra) -->
+  <div id="mcCfgOverlay" class="fixed inset-0 bg-black/75 hidden z-50"></div>
+  <div id="mcConfigPanel" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 hidden z-50 w-full max-w-md p-6 rounded-xl shadow-2xl" style="background: #162a25; border: 1px solid #f5b942; color: #eef3ef;">
+    <h3 class="text-lg font-bold uppercase mb-2" style="color: #f5b942;">Configurar Códigos "BAIXO"</h3>
+    <p class="text-xs mb-4" style="color: #8fa89d;">Informe os níveis finais (separados por vírgula) que pertencem à operação BAIXO. As exceções das Ruas 13–20, 21–35 (até o Módulo 25), 40 e 42 serão sempre classificadas como ALTO.</p>
+    <input type="text" id="mcBaixoInput" class="w-full p-2.5 rounded-lg mb-4 text-sm font-mono" style="background: #111f1c; border: 1px solid rgba(255,255,255,0.15); color: #eef3ef;" placeholder="ex: 011,012,021,022,031,032">
+    <div class="flex gap-2">
+      <button id="mcSaveCfg" class="flex-1 py-2 px-4 rounded-lg font-bold text-xs uppercase cursor-pointer" style="background: #f5b942; color: #1a1305;">Salvar & Sincronizar</button>
+      <button id="mcCancelCfg" class="py-2 px-4 rounded-lg font-bold text-xs uppercase cursor-pointer" style="border: 1px solid rgba(255,255,255,0.2); color: #8fa89d;">Cancelar</button>
+    </div>
+  </div>
+
   <!-- ===================================================================== -->
   <!-- SCRIPT UNIFICADO (INDEXEDDB CACHE + MAPA WMS + ETIQUETAS + PDF ZEBRA) -->
   <!-- ===================================================================== -->
@@ -1134,9 +1441,10 @@
     // CONTROLE DE ABAS
     // -------------------------------------------------------------------------
     window.switchTab = (tabName) => {
-      const tabs = ['mapa', 'atendimento', 'etiquetas'];
+      const tabs = ['mapa', 'atendimento', 'etiquetas', 'compra'];
       const activeClass = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 bg-blue-600 text-white shadow";
       const inactiveClass = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-blue-200 hover:text-white";
+      const compraInactiveClass = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-amber-300 hover:text-white";
 
       tabs.forEach(t => {
         const viewEl = document.getElementById(`view-${t}`);
@@ -1144,13 +1452,18 @@
         if (viewEl && btnEl) {
           if (t === tabName) {
             viewEl.classList.remove('hidden');
-            btnEl.className = activeClass;
+            btnEl.className = t === 'compra'
+              ? "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 bg-amber-500 text-slate-950 shadow"
+              : activeClass;
           } else {
             viewEl.classList.add('hidden');
-            btnEl.className = inactiveClass;
+            btnEl.className = t === 'compra' ? compraInactiveClass : inactiveClass;
           }
         }
       });
+      if (tabName === 'compra') {
+        mcUpdateDashboard();
+      }
     };
 
     // -------------------------------------------------------------------------
@@ -1412,6 +1725,21 @@
             atualizarTabelaEtiquetas(false);
           }
         });
+
+        // Escuta em tempo real o histórico e configurações do Monitoramento Compra (PC <-> Mobile)
+        mcUpdateDashboard();
+        onSnapshot(doc(db, CLOUD_COLLECTION, "monitoramento_compra_ativo"), (snap) => {
+          if (!snap.exists()) return;
+          const mcData = snap.data();
+          if (Array.isArray(mcData.baixoList) && mcData.baixoList.length > 0) {
+            mcSaveBaixoList(mcData.baixoList);
+          }
+          if (mcData.turnoKey === mcGetTodayKey() && Array.isArray(mcData.history)) {
+            mcHistoryData = mcData.history;
+            localStorage.setItem('ressup:history:' + mcGetTodayKey(), JSON.stringify(mcHistoryData));
+            mcUpdateDashboard();
+          }
+        });
       } catch (e) {
         console.warn("Falha ao iniciar sincronização Firebase:", e);
         setCloudStatus('erro', 'Modo local ativo');
@@ -1471,6 +1799,7 @@
           dataRes = await lerPlanilhaUnificada(fileRes);
           metaRes = { nome: fileRes.name, dataHora: agoraStr };
           await salvarCachePlanilha("ultima_ressup", { rows: dataRes, meta: metaRes });
+          processarRowsMonitoramentoCompra(dataRes, true);
         } else {
           dataRes = cacheRes.rows;
           metaRes = cacheRes.meta;
@@ -1510,6 +1839,441 @@
         statusEl.textContent = "Erro ao ler arquivos.";
         statusEl.className = "text-xs font-bold text-red-600 mr-1";
         showGlobalAlert("Erro ao ler as planilhas. Verifique se são arquivos Excel válidos.", "erro");
+      }
+    });
+
+
+    // =========================================================================
+    // MÓDULO 4: MONITORAMENTO COMPRA (ALTO/BAIXO, RITMO, ETA & NUVEM PC/MOBILE)
+    // =========================================================================
+    const MC_SHIFTS = {
+      baixo: [
+        { start: 20 * 60 + 12, end: 29 * 60 + 0, breakStart: 23 * 60, breakEnd: 24 * 60 }
+      ],
+      alto: [
+        { start: 19 * 60 + 12, end: 28 * 60 + 0, breakStart: 23 * 60, breakEnd: 24 * 60 },
+        { start: 20 * 60 + 12, end: 29 * 60 + 0, breakStart: 23 * 60, breakEnd: 24 * 60 }
+      ]
+    };
+
+    let mcHistoryData = [];
+    let mcIsTvMode = false;
+    let mcAutoScrollInterval = null;
+    let mcScrollDir = 1;
+    let mcPauseCounter = 0;
+
+    function mcGetBaixoList() {
+      const def = ['011', '012', '021', '022', '031', '032'];
+      try {
+        const saved = JSON.parse(localStorage.getItem('ressup:baixo_list'));
+        return [...new Set([...(Array.isArray(saved) ? saved : def), '031', '032'])];
+      } catch (e) { return def; }
+    }
+
+    function mcSaveBaixoList(arr) {
+      localStorage.setItem('ressup:baixo_list', JSON.stringify(arr));
+    }
+
+    function mcIsForcedAlto(address) {
+      const parts = String(address || '').trim().split('-');
+      if (parts.length < 3) return false;
+
+      const prefixDigits = (parts[0].match(/\d+/) || [])[0];
+      let rua = Number(prefixDigits);
+      if (/^VX/i.test(parts[0]) && Number.isFinite(rua)) rua -= 60;
+
+      const modulo = Number(parts[1]);
+      const nivel = String(parts[2]).trim().padStart(3, '0');
+      const niveisExcecao = nivel === '031' || nivel === '032';
+
+      if (rua >= 13 && rua <= 20 && niveisExcecao) return true;
+      if (rua >= 21 && rua <= 35 && modulo >= 1 && modulo <= 25 && niveisExcecao) return true;
+      if (rua === 40 || rua === 42) return true;
+      return false;
+    }
+
+    function mcGetTodayKey() {
+      // Usa chave operacional de turno (antes das 12h ainda pertence ao turno iniciado na noite anterior)
+      const d = new Date();
+      if (d.getHours() < 12) d.setDate(d.getDate() - 1);
+      return d.toLocaleDateString('en-CA');
+    }
+
+    function mcGetSystemMinutes(dateObj) {
+      let h = dateObj.getHours();
+      let m = dateObj.getMinutes();
+      if (h < 12) h += 24;
+      return h * 60 + m;
+    }
+
+    function mcMinToTimeStr(totalMins) {
+      let m = Math.round(totalMins);
+      let h = Math.floor(m / 60) % 24;
+      let mins = m % 60;
+      return String(h).padStart(2, '0') + ':' + String(mins).padStart(2, '0');
+    }
+
+    function mcPct(v) {
+      return (Math.round(v * 10) / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+    }
+
+    function mcNum(v) {
+      return Number(v || 0).toLocaleString('pt-BR');
+    }
+
+    function mcCalculateShiftStats(shiftKey, currentMins) {
+      let shifts = MC_SHIFTS[shiftKey];
+      let totalElapsed = 0;
+      let totalProdAll = 0;
+
+      for (let s of shifts) {
+        let totalProd = (s.end - s.start) - (s.breakEnd - s.breakStart);
+        totalProdAll += totalProd;
+
+        let elapsed = 0;
+        if (currentMins >= s.start) {
+          let cappedMins = Math.min(currentMins, s.end);
+          elapsed = cappedMins - s.start;
+          if (cappedMins > s.breakStart && cappedMins < s.breakEnd) {
+            elapsed = s.breakStart - s.start;
+          } else if (cappedMins >= s.breakEnd) {
+            elapsed -= (s.breakEnd - s.breakStart);
+          }
+        }
+        totalElapsed += elapsed;
+      }
+
+      let avgElapsed = totalElapsed / shifts.length;
+      let avgTotal = totalProdAll / shifts.length;
+      let meta = totalProdAll > 0 ? (totalElapsed / totalProdAll) * 100 : 0;
+
+      return { elapsed: avgElapsed, meta: meta, totalProd: avgTotal };
+    }
+
+    function mcGetEtaClock(shiftKey, prodMinsNeeded) {
+      let shifts = MC_SHIFTS[shiftKey];
+      let avgStart = shifts.reduce((sum, s) => sum + s.start, 0) / shifts.length;
+      let avgEnd = shifts.reduce((sum, s) => sum + s.end, 0) / shifts.length;
+      let avgBreakStart = shifts.reduce((sum, s) => sum + s.breakStart, 0) / shifts.length;
+      let avgBreakEnd = shifts.reduce((sum, s) => sum + s.breakEnd, 0) / shifts.length;
+
+      let minsToBreak = avgBreakStart - avgStart;
+      let actualEndMins = avgStart + prodMinsNeeded;
+
+      if (prodMinsNeeded > minsToBreak) {
+        actualEndMins += (avgBreakEnd - avgBreakStart);
+      }
+
+      return {
+        clock: mcMinToTimeStr(actualEndMins),
+        estouro: actualEndMins > avgEnd,
+        estouroMins: actualEndMins > avgEnd ? actualEndMins - avgEnd : 0
+      };
+    }
+
+    setInterval(() => {
+      const clockEl = document.getElementById('mcSysClock');
+      if (clockEl) clockEl.textContent = mcMinToTimeStr(mcGetSystemMinutes(new Date()));
+    }, 1000);
+
+    function mcLoadLocalHistory() {
+      try {
+        const raw = localStorage.getItem('ressup:history:' + mcGetTodayKey());
+        mcHistoryData = raw ? JSON.parse(raw) : [];
+      } catch (e) { mcHistoryData = []; }
+    }
+
+    async function mcSyncNuvem() {
+      try {
+        await setDoc(doc(db, CLOUD_COLLECTION, "monitoramento_compra_ativo"), {
+          updatedAt: Date.now(),
+          turnoKey: mcGetTodayKey(),
+          baixoList: mcGetBaixoList(),
+          history: mcHistoryData
+        });
+      } catch (e) {
+        console.warn("Erro ao sincronizar Monitoramento Compra na nuvem:", e);
+      }
+    }
+
+    async function mcSaveEntry(data, sincronizar = true) {
+      mcLoadLocalHistory();
+      // Evita duplicar exatamente o mesmo snapshot se reprocessado no mesmo minuto com valores idênticos
+      const last = mcHistoryData[mcHistoryData.length - 1];
+      if (last && last.bxPed === data.bxPed && last.bxAte === data.bxAte && last.alPed === data.alPed && last.alAte === data.alAte && Math.abs(new Date(data.timestamp) - new Date(last.timestamp)) < 30000) {
+        return;
+      }
+      mcHistoryData.push(data);
+      localStorage.setItem('ressup:history:' + mcGetTodayKey(), JSON.stringify(mcHistoryData));
+      if (sincronizar) {
+        await mcSyncNuvem();
+      }
+    }
+
+    function processarRowsMonitoramentoCompra(normRows, sincronizar = true) {
+      if (!Array.isArray(normRows) || normRows.length === 0) return;
+
+      const bList = new Set(mcGetBaixoList());
+      const d = {
+        timestamp: new Date().toISOString(),
+        bxPed: 0, bxAte: 0, alPed: 0, alAte: 0,
+        bxPedCx: 0, bxAteCx: 0, alPedCx: 0, alAteCx: 0,
+        bxItensPed: 0, bxItensAte: 0, alItensPed: 0, alItensAte: 0
+      };
+
+      let encontrouLinhas = false;
+      for (let i = 0; i < normRows.length; i++) {
+        const r = normRows[i];
+        const end = String(r['ENDERECO'] || r['LOCALIZADOR'] || '').trim().toUpperCase();
+        if (!end) continue;
+
+        const code = end.split('-').pop();
+        const p = parseNum(r['QTDE PEDIDA'] !== undefined ? r['QTDE PEDIDA'] : r['QTD']);
+        const a = parseNum(r['QTDE ATENDIDA']);
+        const pCx = parseNum(r['QTDE PEDIDA CX']);
+        const aCx = parseNum(r['QTDE ATENDIDA CX']);
+        const item = r['ITEM'] !== undefined && r['ITEM'] !== '' ? parseNum(r['ITEM']) : 1;
+        const itemAte = a > 0 ? item : 0;
+
+        encontrouLinhas = true;
+        const forcedAlto = mcIsForcedAlto(end);
+        if (bList.has(code) && !forcedAlto) {
+          d.bxPed += p; d.bxAte += a; d.bxPedCx += pCx; d.bxAteCx += aCx;
+          d.bxItensPed += item; d.bxItensAte += itemAte;
+        } else {
+          d.alPed += p; d.alAte += a; d.alPedCx += pCx; d.alAteCx += aCx;
+          d.alItensPed += item; d.alItensAte += itemAte;
+        }
+      }
+
+      if (encontrouLinhas) {
+        mcSaveEntry(d, sincronizar);
+        mcUpdateDashboard();
+      }
+    }
+
+    function mcUpdateDashboard() {
+      mcLoadLocalHistory();
+      const emptyEl = document.getElementById('mcEmptyState');
+      const contentEl = document.getElementById('mcTvContent');
+      if (!emptyEl || !contentEl) return;
+
+      if (mcHistoryData.length === 0) {
+        emptyEl.classList.remove('hidden');
+        contentEl.classList.add('hidden');
+        contentEl.classList.remove('flex');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      contentEl.classList.remove('hidden');
+      contentEl.classList.add('flex');
+
+      const current = mcHistoryData[mcHistoryData.length - 1];
+      const previous = mcHistoryData.length > 1 ? mcHistoryData[mcHistoryData.length - 2] : null;
+      const first = mcHistoryData[0];
+
+      const now = new Date(current.timestamp);
+      const nowMins = mcGetSystemMinutes(now);
+
+      const ultimaTxt = document.getElementById('mcUltimaAtualizacaoTxt');
+      if (ultimaTxt) ultimaTxt.textContent = `Última leitura às ${mcMinToTimeStr(nowMins)}`;
+
+      const totalPedidoMapa = current.bxPed + current.alPed;
+      const totalAtendidoMapa = current.bxAte + current.alAte;
+      const porcentagemTotal = totalPedidoMapa > 0 ? (totalAtendidoMapa / totalPedidoMapa) * 100 : 0;
+
+      document.getElementById('mcTotalReal').textContent = mcPct(porcentagemTotal);
+      const totalPedidoCaixas = (current.bxPedCx || 0) + (current.alPedCx || 0);
+      const totalAtendidoCaixas = (current.bxAteCx || 0) + (current.alAteCx || 0);
+      const totalItensPedidos = (current.bxItensPed || 0) + (current.alItensPed || 0);
+      const totalItensAtendidos = (current.bxItensAte || 0) + (current.alItensAte || 0);
+
+      document.getElementById('mcTotalUnidades').textContent = mcNum(totalAtendidoMapa) + ' / ' + mcNum(totalPedidoMapa) + ' unidades';
+      document.getElementById('mcTotalCaixas').textContent = mcNum(totalAtendidoCaixas) + ' / ' + mcNum(totalPedidoCaixas) + ' caixas';
+      document.getElementById('mcTotalItens').textContent = mcNum(totalItensAtendidos) + ' / ' + mcNum(totalItensPedidos) + ' itens atendidos';
+      document.getElementById('mcBaixoEnderecos').textContent = mcGetBaixoList().sort().join(', ');
+
+      function mcProcessZone(key, ped, ate, pedCx, ateCx, itensPed, itensAte, prevAte, uiPrefix) {
+        const stats = mcCalculateShiftStats(key, nowMins);
+        const realPct = ped > 0 ? (ate / ped) * 100 : 0;
+
+        document.getElementById(uiPrefix + 'Real').textContent = mcPct(realPct);
+        document.getElementById(uiPrefix + 'Meta').textContent = mcPct(stats.meta);
+        document.getElementById(uiPrefix + 'Unidades').textContent = `${mcNum(ate)} / ${mcNum(ped)}`;
+        document.getElementById(uiPrefix + 'Caixas').textContent = `${mcNum(ateCx || 0)} / ${mcNum(pedCx || 0)}`;
+        document.getElementById(uiPrefix + 'Itens').textContent = `${mcNum(itensAte || 0)} / ${mcNum(itensPed || 0)}`;
+
+        const diff = realPct - stats.meta;
+        const badge = document.getElementById(uiPrefix + 'Status');
+        badge.className = 'mc-status-badge';
+        if (diff >= 0) {
+          badge.textContent = '🟢 Adiantado'; badge.classList.add('adiantado');
+        } else if (diff >= -2) {
+          badge.textContent = '🟡 Atenção'; badge.classList.add('atencao');
+        } else {
+          badge.textContent = '🔴 Atrasado'; badge.classList.add('atrasado');
+        }
+
+        const deltaEl = document.getElementById(uiPrefix + 'Delta');
+        if (previous) {
+          const prevPct = ped > 0 ? (prevAte / ped) * 100 : 0;
+          const dVal = realPct - prevPct;
+          const dTime = mcMinToTimeStr(mcGetSystemMinutes(new Date(previous.timestamp)));
+          const sign = dVal >= 0 ? '▲ +' : '▼ ';
+          deltaEl.textContent = `${sign}${mcPct(dVal)} desde as ${dTime}`;
+        } else {
+          deltaEl.textContent = 'Primeira importação do turno';
+        }
+
+        const pace = stats.elapsed > 0 ? ate / stats.elapsed : 0;
+        const paceCx = stats.elapsed > 0 ? (ateCx || 0) / stats.elapsed : 0;
+        const paceEl = document.getElementById(uiPrefix + 'Ritmo');
+        const paceCxEl = document.getElementById(uiPrefix + 'RitmoCx');
+        const etaCard = document.getElementById(uiPrefix + 'EtaCard');
+        const etaTime = document.getElementById(uiPrefix + 'Eta');
+        const etaRisk = document.getElementById(uiPrefix + 'Risk');
+
+        paceEl.textContent = pace > 0 ? `${(Math.round(pace * 10) / 10).toLocaleString('pt-BR')} un/min` : '-- un/min';
+        paceCxEl.textContent = paceCx > 0 ? `${(Math.round(paceCx * 10) / 10).toLocaleString('pt-BR')} cx/min` : '-- cx/min';
+
+        if (pace > 0 && ate < ped) {
+          const minsNeededTotal = ped / pace;
+          const etaInfo = mcGetEtaClock(key, minsNeededTotal);
+          etaTime.textContent = etaInfo.clock;
+
+          if (etaInfo.estouro) {
+            badge.textContent = '⚠️ Risco Estouro'; badge.className = 'mc-status-badge atrasado';
+            etaCard.classList.add('estouro');
+            etaRisk.innerHTML = `⚠️ Estouro de ${Math.round(etaInfo.estouroMins)} min`;
+          } else {
+            etaCard.classList.remove('estouro');
+            etaRisk.innerHTML = '';
+          }
+        } else if (ate >= ped && ped > 0) {
+          etaTime.textContent = 'CONCLUÍDO';
+          etaCard.classList.remove('estouro');
+          etaRisk.innerHTML = '✨';
+        } else {
+          etaTime.textContent = '--:--';
+          etaRisk.innerHTML = '';
+          etaCard.classList.remove('estouro');
+        }
+      }
+
+      mcProcessZone('baixo', current.bxPed, current.bxAte, current.bxPedCx, current.bxAteCx, current.bxItensPed, current.bxItensAte, previous ? previous.bxAte : null, 'mcBaixo');
+      mcProcessZone('alto', current.alPed, current.alAte, current.alPedCx, current.alAteCx, current.alItensPed, current.alItensAte, previous ? previous.alAte : null, 'mcAlto');
+
+      const tbody = document.querySelector('#mcHistTable tbody');
+      tbody.innerHTML = '';
+
+      [...mcHistoryData].reverse().forEach((row, index, arr) => {
+        const nextOlder = arr[index + 1];
+        const t = mcMinToTimeStr(mcGetSystemMinutes(new Date(row.timestamp)));
+        const bxPct = row.bxPed ? (row.bxAte / row.bxPed) * 100 : 0;
+        const alPct = row.alPed ? (row.alAte / row.alPed) * 100 : 0;
+
+        let bxDelta = '-'; let alDelta = '-';
+        if (nextOlder) {
+          const opB = nextOlder.bxPed ? (nextOlder.bxAte / nextOlder.bxPed) * 100 : 0;
+          const opA = nextOlder.alPed ? (nextOlder.alAte / nextOlder.alPed) * 100 : 0;
+          bxDelta = '+' + mcPct(bxPct - opB);
+          alDelta = '+' + mcPct(alPct - opA);
+        }
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="font-bold text-amber-300">${t}</td>
+          <td>${mcPct(bxPct)}</td>
+          <td style="color:#3ecf8e; font-weight:700;">${bxDelta}</td>
+          <td>${mcPct(alPct)}</td>
+          <td style="color:#3b82f6; font-weight:700;">${alDelta}</td>
+          <td>${mcNum(row.bxAte + row.alAte)} / ${mcNum(row.bxPed + row.alPed)}</td>
+          <td>${mcNum((row.bxAteCx || 0) + (row.alAteCx || 0))} / ${mcNum((row.bxPedCx || 0) + (row.alPedCx || 0))}</td>
+          <td>${mcNum((row.bxItensAte || 0) + (row.alItensAte || 0))} / ${mcNum((row.bxItensPed || 0) + (row.alItensPed || 0))}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // Importação dedicada na aba Monitoramento Compra
+    document.getElementById('mcImportBtn').addEventListener('click', () => document.getElementById('mcFileInput').click());
+    document.getElementById('mcFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const rows = await lerPlanilhaUnificada(file);
+        processarRowsMonitoramentoCompra(rows, true);
+        showGlobalAlert("Posição do Monitoramento Compra atualizada e sincronizada entre PC e Mobile!", "sucesso");
+      } catch (err) {
+        showGlobalAlert("Erro ao importar planilha de Compra: " + err.message, "erro");
+      }
+      e.target.value = '';
+    });
+
+    // Modo TV com Auto-Scroll
+    function mcAutoScrollTick() {
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      if (maxScroll <= 0) return;
+      if (mcPauseCounter > 0) { mcPauseCounter--; return; }
+      window.scrollBy(0, mcScrollDir);
+      const currentScroll = Math.ceil(window.scrollY);
+      if (currentScroll >= maxScroll - 1 && mcScrollDir === 1) {
+        mcScrollDir = -1; mcPauseCounter = 50;
+      } else if (currentScroll <= 0 && mcScrollDir === -1) {
+        mcScrollDir = 1; mcPauseCounter = 50;
+      }
+    }
+
+    document.getElementById('mcToggleModeBtn').addEventListener('click', () => {
+      const btn = document.getElementById('mcToggleModeBtn');
+      mcIsTvMode = !mcIsTvMode;
+      if (mcIsTvMode) {
+        document.body.classList.add('modo-tv-compra');
+        btn.textContent = '💻 SAIR DA TV / ROLAGEM';
+        btn.style.borderColor = '#3ecf8e';
+        btn.style.color = '#3ecf8e';
+        mcScrollDir = 1;
+        mcPauseCounter = 50;
+        mcAutoScrollInterval = setInterval(mcAutoScrollTick, 40);
+      } else {
+        document.body.classList.remove('modo-tv-compra');
+        btn.textContent = '📺 MODO TV (ROLAGEM)';
+        btn.style.borderColor = '#f5b942';
+        btn.style.color = '#eef3ef';
+        clearInterval(mcAutoScrollInterval);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+
+    // Modal Config BAIXO
+    document.getElementById('mcConfigBtn').addEventListener('click', () => {
+      document.getElementById('mcBaixoInput').value = mcGetBaixoList().join(',');
+      document.getElementById('mcConfigPanel').classList.remove('hidden');
+      document.getElementById('mcCfgOverlay').classList.remove('hidden');
+    });
+    document.getElementById('mcCancelCfg').addEventListener('click', () => {
+      document.getElementById('mcConfigPanel').classList.add('hidden');
+      document.getElementById('mcCfgOverlay').classList.add('hidden');
+    });
+    document.getElementById('mcSaveCfg').addEventListener('click', async () => {
+      const val = document.getElementById('mcBaixoInput').value;
+      const arr = val.split(',').map(s => s.trim()).filter(s => s.length > 0);
+      if (arr.length > 0) mcSaveBaixoList(arr);
+      document.getElementById('mcConfigPanel').classList.add('hidden');
+      document.getElementById('mcCfgOverlay').classList.add('hidden');
+      mcUpdateDashboard();
+      await mcSyncNuvem();
+      showGlobalAlert("Configuração BAIXO atualizada e sincronizada!", "sucesso");
+    });
+
+    document.getElementById('mcClearBtn').addEventListener('click', async () => {
+      if (confirm("Limpar todo o histórico de importações do turno no Monitoramento Compra?")) {
+        localStorage.removeItem('ressup:history:' + mcGetTodayKey());
+        mcHistoryData = [];
+        mcUpdateDashboard();
+        await mcSyncNuvem();
+        showGlobalAlert("Histórico do Monitoramento Compra limpo.", "info");
       }
     });
 
