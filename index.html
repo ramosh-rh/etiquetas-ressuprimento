@@ -2307,7 +2307,30 @@
     let chartStatusInstance = null;
     let chartPerformanceInstance = null;
 
-    function isPickingReserva(endereco, tipoLocalizador = '') {
+    function isNomenclaturaExcluidaPickingReserva(descricao = '') {
+      const descNorm = String(descricao || '')
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim()
+        .toUpperCase();
+      if (!descNorm) return false;
+
+      // Bloqueia produtos com nomenclaturas de fraldas, absorventes, roupas íntimas e protetores diários
+      const prefixosBloqueados = [
+        'FRALD',
+        'ABS ',
+        'ABS.',
+        'ROUPA INT',
+        'ROUPA INCONTINENCIA',
+        'PROT TENA',
+        'PROTETOR DIARIO',
+        'PROTETOR INTIMO'
+      ];
+      return prefixosBloqueados.some(pref => descNorm.startsWith(pref));
+    }
+
+    function isPickingReserva(endereco, tipoLocalizador = '', descricao = '') {
+      if (isNomenclaturaExcluidaPickingReserva(descricao)) return false;
       if (tipoLocalizador.toUpperCase().includes('PICKING RESERVA')) return true;
       if (!endereco) return false;
       
@@ -2384,13 +2407,13 @@
         let saldosProd = saldoConsolidado.filter(s => s.produto === prod);
         let origemNoSaldo = saldosProd.find(s => s.endereco === origem);
         let tipoOrigem = origemNoSaldo ? origemNoSaldo.tipo : '';
-        let isOrigemPickingRes = isPickingReserva(origem, tipoOrigem);
+        let isOrigemPickingRes = isPickingReserva(origem, tipoOrigem, desc);
 
         let outrosEnds = saldosProd.filter(s => 
           s.tipo === "CAIXA FECHADA ( RESERVA )" && 
           s.endereco !== origem && 
           s.saldo > 0 &&
-          !isPickingReserva(s.endereco, s.tipo)
+          !isPickingReserva(s.endereco, s.tipo, desc)
         );
 
         let saldoNegativoLocais = saldosProd.filter(s => (s.tipo.includes("PICKING") || s.tipo.includes("SEPARACAO")) && s.saldo < 0)
@@ -3521,10 +3544,10 @@
       return end.split('-')[0].trim();
     }
 
-    function classificarSetorPorPicking(enderecoPickingRaw, enderecoOrigemRaw, tipoLocalizadorOrigem = '') {
+    function classificarSetorPorPicking(enderecoPickingRaw, enderecoOrigemRaw, tipoLocalizadorOrigem = '', descricao = '') {
       const endPicking = String(enderecoPickingRaw || '').trim().toUpperCase();
       const endOrigem = String(enderecoOrigemRaw || '').trim().toUpperCase();
-      const ehPickingRes = isPickingReserva(endOrigem, tipoLocalizadorOrigem);
+      const ehPickingRes = isPickingReserva(endOrigem, tipoLocalizadorOrigem, descricao);
 
       if (!endPicking || endPicking === 'XXXXXX' || endPicking === 'XXX' || endPicking === '-') {
         return {
@@ -3763,7 +3786,7 @@
           saldoPicking = prodInfo.saldoTotalGeral;
         }
 
-        const classif = classificarSetorPorPicking(enderecoPicking, item.enderecoOrigem, tipoLocOrigem);
+        const classif = classificarSetorPorPicking(enderecoPicking, item.enderecoOrigem, tipoLocOrigem, item.descricao);
         const percIndividual = item.qtdSolicitada > 0 ? (item.qtdAtendida / item.qtdSolicitada) * 100 : 0;
 
         const romaneiosLista = Array.from(item.romaneiosSet);
