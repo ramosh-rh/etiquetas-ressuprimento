@@ -399,8 +399,8 @@
             <button type="button" id="btn-somente-pdf" class="bg-slate-700 text-white px-3.5 py-1.5 rounded hover:bg-slate-800 disabled:opacity-50 text-xs font-bold transition shadow-sm" disabled title="Baixar apenas a folha de bipagem em PDF">
               <i class="fas fa-file-pdf mr-1 text-red-300"></i> Apenas PDF Bipagem
             </button>
-            <button type="button" id="btn-exportar" class="bg-green-600 text-white px-4 py-1.5 rounded hover:bg-green-700 disabled:opacity-50 text-xs font-bold transition shadow-sm" disabled title="Exportar planilha Excel (.xlsx) e folha de bipagem PDF sem enviar para a nuvem">
-              <i class="fas fa-file-export mr-1"></i> Exportar (.xlsx + .pdf)
+            <button type="button" id="btn-exportar" class="bg-green-600 text-white px-4 py-1.5 rounded hover:bg-green-700 disabled:opacity-50 text-xs font-bold transition shadow-sm" disabled title="Exportar Pasta de Trabalho do Excel 97-2003 (.xls) e folha de bipagem PDF">
+              <i class="fas fa-file-export mr-1"></i> Exportar (.xls + .pdf)
             </button>
             <button type="button" id="btn-salvar-firebase-etiquetas" class="bg-blue-700 text-white px-4 py-1.5 rounded hover:bg-blue-800 disabled:opacity-50 text-xs font-bold transition shadow-sm" disabled title="Salvar lote no histórico do Firebase para consulta e reimpressão">
               <i class="fas fa-cloud-upload-alt mr-1"></i> Salvar no Histórico
@@ -864,7 +864,7 @@
                 <i class="fas fa-file-pdf text-red-300"></i> Reimprimir Período (PDF Bipagem)
               </button>
               <button type="button" id="btn-rel-reimprimir-todos-excel" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded text-xs font-bold shadow-sm flex items-center gap-1.5">
-                <i class="fas fa-file-excel"></i> Exportar Período (.xlsx)
+                <i class="fas fa-file-excel"></i> Exportar Período (.xls)
               </button>
             </div>
           </div>
@@ -3282,7 +3282,7 @@
       showGlobalAlert("PDF de bipagem (Zebra) gerado com sucesso!", "sucesso");
     });
 
-    function gerarExcelEtiquetas(listaItens, nomeArquivo = "Etiquetas_Exportadas.xlsx") {
+    function gerarExcelEtiquetas(listaItens, nomeArquivo = "Etiquetas_Exportadas.xls") {
       if (!listaItens || listaItens.length === 0) return;
       const dadosLimpos = listaItens.map(e => ({
         CÓDIGO: String(e.CÓDIGO || e.codigo || ""),
@@ -3309,14 +3309,16 @@
 
       const wb = window.XLSX.utils.book_new();
       window.XLSX.utils.book_append_sheet(wb, ws, "Etiquetas");
-      window.XLSX.writeFile(wb, nomeArquivo);
+      // Gera arquivo nativo Pasta de Trabalho do Excel 97-2003 (BIFF8 .xls) para importação direta no sistema
+      const nomeFinal = nomeArquivo.replace(/\.xlsx$/i, '.xls');
+      window.XLSX.writeFile(wb, nomeFinal, { bookType: 'biff8' });
     }
 
     document.getElementById('btn-exportar').addEventListener('click', () => {
       if (etiquetasExportar.length === 0) return;
-      gerarExcelEtiquetas(etiquetasExportar, "Etiquetas_Exportadas.xlsx");
+      gerarExcelEtiquetas(etiquetasExportar, "Etiquetas_Exportadas.xls");
       gerarPDFBipagemZebra(etiquetasExportar);
-      showGlobalAlert('Planilha (.xlsx) e PDF de bipagem Zebra exportados localmente!', 'sucesso');
+      showGlobalAlert('Planilha Excel 97-2003 (.xls) e PDF de bipagem Zebra exportados localmente!', 'sucesso');
     });
 
     document.getElementById('btn-salvar-firebase-etiquetas').addEventListener('click', async () => {
@@ -3378,8 +3380,8 @@
         gerarPDFBipagemZebra([item]);
         showGlobalAlert(`PDF de bipagem reimpresso para o produto ${item.CÓDIGO}!`, 'sucesso');
       } else {
-        gerarExcelEtiquetas([item], `Etiqueta_${item.CÓDIGO}_${item.ENDEREÇO}.xlsx`);
-        showGlobalAlert(`Excel (.xlsx) reimpresso para o produto ${item.CÓDIGO}!`, 'sucesso');
+        gerarExcelEtiquetas([item], `Etiqueta_${item.CÓDIGO}_${item.ENDEREÇO}.xls`);
+        showGlobalAlert(`Planilha Excel 97-2003 (.xls) reimpressa para o produto ${item.CÓDIGO}!`, 'sucesso');
       }
     };
 
@@ -3395,8 +3397,8 @@
       if (!window.ultimoRelatorioDetalhamento || window.ultimoRelatorioDetalhamento.length === 0) {
         return showGlobalAlert("Busque um período com apontamentos antes de exportar.", "erro");
       }
-      gerarExcelEtiquetas(window.ultimoRelatorioDetalhamento, "Relatorio_Etiquetas_Reimpressao.xlsx");
-      showGlobalAlert(`Planilha Excel (.xlsx) exportada com ${window.ultimoRelatorioDetalhamento.length} etiquetas!`, 'sucesso');
+      gerarExcelEtiquetas(window.ultimoRelatorioDetalhamento, "Relatorio_Etiquetas_Reimpressao.xls");
+      showGlobalAlert(`Planilha Excel 97-2003 (.xls) exportada com ${window.ultimoRelatorioDetalhamento.length} etiquetas!`, 'sucesso');
     });
 
     document.getElementById('btn-buscar-relatorio').addEventListener('click', async () => {
