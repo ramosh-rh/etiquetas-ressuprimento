@@ -391,8 +391,25 @@
       <!-- Tabela de Etiquetas -->
       <div class="border rounded-lg overflow-hidden">
         <div class="bg-gray-50 px-4 py-3 border-b flex flex-wrap justify-between items-center gap-3">
-          <h3 class="font-bold text-gray-700 text-sm uppercase">Lista para Exportação</h3>
+          <div class="flex flex-wrap items-center gap-3">
+            <h3 class="font-bold text-gray-700 text-sm uppercase">Lista para Exportação</h3>
+            <div class="flex items-center gap-1.5 bg-white border border-gray-300 rounded-lg px-2.5 py-1 shadow-xs">
+              <label for="select-ordem-etiquetas" class="text-[11px] font-bold text-gray-600 uppercase whitespace-nowrap">
+                <i class="fas fa-sort-amount-down text-blue-600 mr-1"></i>Ordenar Impressão:
+              </label>
+              <select id="select-ordem-etiquetas" onchange="aplicarOrdenacaoEtiquetas()" class="text-xs font-semibold text-gray-800 bg-transparent focus:outline-none cursor-pointer">
+                <option value="padrao">Ordem de Inserção</option>
+                <option value="maior_negativo">Maior Saldo Negativo → Menor</option>
+                <option value="endereco_picking">Endereço do Picking (A-Z)</option>
+                <option value="endereco_origem">Endereço de Origem (A-Z)</option>
+                <option value="setor">Setor (A-Z)</option>
+              </select>
+            </div>
+          </div>
           <div class="flex flex-wrap gap-2">
+            <button type="button" id="btn-gerar-lote-negativos" onclick="gerarEtiquetasSaldoNegativoAuto()" class="bg-amber-600 text-white px-3 py-1.5 rounded hover:bg-amber-700 text-xs font-bold transition shadow-sm" title="Importa saldos negativos validados (até 80% e sem duplicidade no picking)">
+              <i class="fas fa-bolt mr-1"></i> Importar Saldo Negativo (≤ 80%)
+            </button>
             <button id="btn-limpar" class="bg-red-100 text-red-700 border border-red-300 px-3 py-1.5 rounded hover:bg-red-200 disabled:opacity-50 text-xs font-bold transition" disabled>
               <i class="fas fa-trash-alt mr-1"></i> Limpar Lista
             </button>
@@ -416,14 +433,16 @@
                 <th class="p-3 border-b">CÓD. LOC.</th>
                 <th class="p-3 border-b">DESCRIÇÃO</th>
                 <th class="p-3 border-b">QTD</th>
-                <th class="p-3 border-b">ENDEREÇO</th>
+                <th class="p-3 border-b">END. ORIGEM</th>
+                <th class="p-3 border-b">PICKING / SETOR</th>
+                <th class="p-3 border-b">SALDO NEG.</th>
                 <th class="p-3 border-b">LOTE</th>
                 <th class="p-3 border-b">VALIDADE</th>
                 <th class="p-3 border-b text-center">AÇÃO</th>
               </tr>
             </thead>
             <tbody id="tabela-corpo">
-              <tr><td colspan="9" class="p-6 text-center text-gray-500 italic">Nenhum produto adicionado à lista.</td></tr>
+              <tr><td colspan="11" class="p-6 text-center text-gray-500 italic">Nenhum produto adicionado à lista.</td></tr>
             </tbody>
           </table>
         </div>
@@ -785,10 +804,27 @@
   <!-- MODAL 1: DETALHES DO MAPA DE ATENDIMENTO                              -->
   <!-- ===================================================================== -->
   <div id="modal-wms-backdrop" class="modal-wms fixed inset-0 z-40 items-center justify-center p-4">
-    <div class="bg-white rounded-lg shadow-xl w-full max-w-5xl flex flex-col max-h-[90vh]">
-      <div class="px-6 py-4 border-b flex justify-between items-center bg-gray-50 rounded-t-lg">
-        <h3 class="text-lg font-bold text-gray-800" id="modal-wms-title">Detalhes</h3>
-        <div class="flex gap-2">
+    <div class="bg-white rounded-lg shadow-xl w-full max-w-6xl flex flex-col max-h-[90vh]">
+      <div class="px-6 py-4 border-b flex flex-wrap justify-between items-center gap-3 bg-gray-50 rounded-t-lg">
+        <div>
+          <h3 class="text-lg font-bold text-gray-800" id="modal-wms-title">Detalhes</h3>
+          <p id="modal-wms-subtitle" class="text-xs text-gray-500 hidden mt-0.5"></p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="wrap-ordem-wms-negativo" class="hidden flex items-center gap-1.5 bg-white border border-gray-300 rounded px-2.5 py-1.5 shadow-xs">
+            <label for="select-ordem-wms-negativo" class="text-[11px] font-bold text-gray-600 uppercase">
+              <i class="fas fa-sort text-blue-600 mr-1"></i>Ordenar:
+            </label>
+            <select id="select-ordem-wms-negativo" onchange="openWmsModal('negativo')" class="text-xs font-bold text-gray-800 bg-transparent focus:outline-none cursor-pointer">
+              <option value="maior_negativo">Maior Saldo Negativo → Menor</option>
+              <option value="endereco_picking">Endereço do Picking (A-Z)</option>
+              <option value="endereco_origem">Endereço de Origem (A-Z)</option>
+              <option value="setor">Setor (A-Z)</option>
+            </select>
+          </div>
+          <button id="btn-wms-gerar-etiquetas-neg" onclick="gerarEtiquetasSaldoNegativoAuto()" class="hidden bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 rounded text-xs font-bold shadow flex items-center gap-1.5" title="Envia para o Gerador de Etiquetas apenas os itens com % Saldo Negativo ≤ 80% e sem duplicidade no picking">
+            <i class="fas fa-tags"></i> Gerar Etiquetas (≤ 80%)
+          </button>
           <button id="btn-wms-export-pdf" class="bg-red-600 hover:bg-red-700 text-white px-4 py-1.5 rounded text-sm font-semibold shadow flex items-center gap-2">
             <i class="fas fa-file-pdf"></i> Exportar PDF
           </button>
@@ -802,13 +838,14 @@
       </div>
       <div class="p-0 overflow-y-auto flex-1">
         <table class="min-w-full text-left text-sm border-collapse">
-          <thead class="bg-gray-100 sticky top-0 shadow-sm">
+          <thead class="bg-gray-100 sticky top-0 shadow-sm z-10">
             <tr id="modal-wms-thead"></tr>
           </thead>
           <tbody class="divide-y divide-gray-200" id="modal-wms-tbody"></tbody>
         </table>
       </div>
-      <div class="px-6 py-3 border-t bg-gray-50 text-right rounded-b-lg">
+      <div class="px-6 py-3 border-t bg-gray-50 flex flex-wrap justify-between items-center gap-2 rounded-b-lg">
+        <div id="modal-wms-footer-info" class="text-xs text-gray-600"></div>
         <button onclick="closeWmsModal()" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-1.5 px-4 rounded">Fechar</button>
       </div>
     </div>
@@ -2419,7 +2456,15 @@
         let saldoNegativoLocais = saldosProd.filter(s => (s.tipo.includes("PICKING") || s.tipo.includes("SEPARACAO")) && s.saldo < 0)
                                             .map(s => ({ endereco: s.endereco, qtd: s.saldo }));
 
-        let baseItem = { romaneio, produto: prod, descricao: desc, origem, qtd: qtdPendente };
+        let baseItem = {
+          romaneio,
+          produto: prod,
+          descricao: desc,
+          origem,
+          qtd: qtdPendente,
+          qtdSolicitada: qtdPedida > 0 ? qtdPedida : qtdPendente,
+          qtdAtendida: qtdAtendida
+        };
 
         if (isOrigemPickingRes) {
           produtosPickingRes.push(baseItem);
@@ -2481,14 +2526,303 @@
       });
     }
 
+    // =========================================================================
+    // MOTOR DE GESTÃO DE SALDO NEGATIVO, PERCENTUAL, VALIDAÇÃO PICKING E ORDENAÇÃO
+    // =========================================================================
+    function calcularDadosSaldoNegativo(item) {
+      const prod = parseNum(item.produto);
+      const qtdSolicitadaOrigem = parseNum(item.qtdSolicitada || item.qtd || 0);
+      const qtdPendente = parseNum(item.qtd || 0);
+
+      const locaisNegativos = (item.locaisNegativos || []).map(l => ({
+        endereco: String(l.endereco || '').trim().toUpperCase(),
+        qtd: parseNum(l.qtd)
+      }));
+
+      const somaSaldoNegativo = locaisNegativos.reduce((acc, l) => acc + l.qtd, 0);
+      const absSaldoNegativo = Math.abs(somaSaldoNegativo);
+
+      // Percentual do saldo negativo em relação à quantidade solicitada na origem
+      // Ex.: Produto 76803 -> Solic. Origem = 108 | Saldo Picking = -144 => |-144| / 108 * 100 = 133.3%
+      const percSaldoNegativo = qtdSolicitadaOrigem > 0
+        ? (absSaldoNegativo / qtdSolicitadaOrigem) * 100
+        : (absSaldoNegativo > 0 ? 100 : 0);
+
+      const enderecoPicking = locaisNegativos[0]?.endereco || '-';
+      const classifSetor = typeof classificarSetorPorPicking === 'function'
+        ? classificarSetorPorPicking(enderecoPicking, item.origem, '', item.descricao)
+        : { setor: (enderecoPicking.split('-')[0] || 'Geral') };
+
+      // Validação do Picking: verifica movimentações já realizadas no ressuprimento sem transferência no saldo
+      const movsProduto = (ressuprimentoGlobal || []).filter(r => parseNum(r['PRODUTO']) === prod);
+      const totalJaMovimentado = movsProduto.reduce((acc, r) => acc + parseNum(r['QTDE ATENDIDA']), 0);
+      const jaMovimentadoSemTransf = totalJaMovimentado > 0 && somaSaldoNegativo < 0;
+
+      // Verifica se já existe etiqueta gerada na sessão atual para este produto/picking ou origem
+      const jaNaListaEtiquetas = (etiquetasExportar || []).some(e =>
+        String(e.CÓDIGO).trim() === String(prod) &&
+        (
+          (enderecoPicking !== '-' && String(e._enderecoPicking || '').toUpperCase() === enderecoPicking) ||
+          String(e.ENDEREÇO || '').toUpperCase() === String(item.origem || '').toUpperCase()
+        )
+      );
+
+      // Regra de geração:
+      // - Permite geração automática quando percentual de saldo negativo <= 80% e não houver duplicidade
+      // - Quando ultrapassar 80%, mantém o produto retido para análise e verificação do saldo no picking
+      let statusRegra = 'LIBERADO';
+      let motivoBloqueio = 'Percentual ≤ 80% e validado no picking.';
+
+      if (jaNaListaEtiquetas) {
+        statusRegra = 'DUPLICADO';
+        motivoBloqueio = 'Etiqueta já gerada na lista atual para este produto/picking.';
+      } else if (percSaldoNegativo > 80) {
+        statusRegra = 'ANALISE_PICKING';
+        motivoBloqueio = jaMovimentadoSemTransf
+          ? `Já movimentado (${totalJaMovimentado} un.) sem transferência e saldo neg. de ${percSaldoNegativo.toFixed(1)}% (> 80%). Retido para análise.`
+          : `Percentual de saldo negativo (${percSaldoNegativo.toFixed(1)}%) ultrapassa o limite de 80%. Retido para análise no picking.`;
+      } else if (jaMovimentadoSemTransf && totalJaMovimentado >= qtdSolicitadaOrigem) {
+        statusRegra = 'DUPLICADO';
+        motivoBloqueio = `Total solicitado (${qtdSolicitadaOrigem} un.) já movimentado (${totalJaMovimentado} un.) aguardando transferência.`;
+      }
+
+      return {
+        ...item,
+        qtdSolicitadaOrigem,
+        qtdPendente,
+        somaSaldoNegativo,
+        absSaldoNegativo,
+        percSaldoNegativo,
+        enderecoPicking,
+        setor: classifSetor.setor || 'Outros',
+        totalJaMovimentado,
+        jaMovimentadoSemTransf,
+        jaNaListaEtiquetas,
+        statusRegra,
+        motivoBloqueio
+      };
+    }
+
+    function ordenarListaPorCriterio(lista, criterio) {
+      const copia = [...lista];
+      const cmpTexto = (a, b) => String(a || '').localeCompare(String(b || ''), 'pt-BR', { numeric: true });
+
+      switch (criterio) {
+        case 'maior_negativo':
+          return copia.sort((a, b) => {
+            const negA = Math.abs(parseNum(a.somaSaldoNegativo ?? a._saldoNegativo ?? 0));
+            const negB = Math.abs(parseNum(b.somaSaldoNegativo ?? b._saldoNegativo ?? 0));
+            return negB - negA;
+          });
+        case 'endereco_picking':
+          return copia.sort((a, b) => cmpTexto(a.enderecoPicking || a._enderecoPicking, b.enderecoPicking || b._enderecoPicking));
+        case 'endereco_origem':
+          return copia.sort((a, b) => cmpTexto(a.origem || a.ENDEREÇO, b.origem || b.ENDEREÇO));
+        case 'setor':
+          return copia.sort((a, b) => cmpTexto(a.setor || a._setor, b.setor || b._setor));
+        default:
+          return copia;
+      }
+    }
+
+    window.aplicarOrdenacaoEtiquetas = () => {
+      const criterio = document.getElementById('select-ordem-etiquetas')?.value || 'padrao';
+      if (criterio !== 'padrao' && etiquetasExportar.length > 1) {
+        etiquetasExportar = ordenarListaPorCriterio(etiquetasExportar, criterio);
+      }
+      atualizarTabelaEtiquetas();
+    };
+
+    function obterListaEtiquetasOrdenada() {
+      const criterio = document.getElementById('select-ordem-etiquetas')?.value || 'padrao';
+      return criterio === 'padrao' ? [...etiquetasExportar] : ordenarListaPorCriterio(etiquetasExportar, criterio);
+    }
+
+    window.gerarEtiquetasSaldoNegativoAuto = () => {
+      if (!produtosSaldoNegativo || produtosSaldoNegativo.length === 0) {
+        return showGlobalAlert("Nenhum produto com saldo negativo encontrado na base processada.", "erro");
+      }
+
+      const criterio = document.getElementById('select-ordem-wms-negativo')?.value ||
+                       document.getElementById('select-ordem-etiquetas')?.value ||
+                       'maior_negativo';
+
+      const analisados = ordenarListaPorCriterio(
+        produtosSaldoNegativo.map(item => calcularDadosSaldoNegativo(item)),
+        criterio
+      );
+
+      let geradas = 0;
+      let retidasAnalise = 0;
+      let bloqueadasDuplicidade = 0;
+
+      analisados.forEach(info => {
+        if (info.statusRegra === 'DUPLICADO') {
+          bloqueadasDuplicidade++;
+          return;
+        }
+        // Regra dos 80%: acima de 80% não gera etiqueta automaticamente, mantém para análise no picking
+        if (info.statusRegra === 'ANALISE_PICKING' || info.percSaldoNegativo > 80) {
+          retidasAnalise++;
+          return;
+        }
+
+        const codigoStr = String(info.produto).trim();
+        const origemStr = String(info.origem || '').trim().toUpperCase();
+        const chaveOrigem = `${codigoStr}-${origemStr}`;
+        const lotesOrigem = estoquePorEndereco[chaveOrigem] || [];
+        const saldoDispOrigem = lotesOrigem.reduce((acc, l) => acc + l.saldoAtual, 0);
+
+        if (saldoDispOrigem <= 0) {
+          retidasAnalise++;
+          return;
+        }
+
+        const qtdAlocar = Math.min(info.qtdPendente, saldoDispOrigem);
+        let restante = qtdAlocar;
+
+        for (const lote of lotesOrigem) {
+          if (restante <= 0) break;
+          if (lote.saldoAtual > 0) {
+            const sep = Math.min(restante, lote.saldoAtual);
+            lote.saldoAtual -= sep;
+            restante -= sep;
+
+            etiquetasExportar.push({
+              ROMANEIO: info.romaneio || '-',
+              CÓDIGO: codigoStr,
+              "CÓD. LOCALIZADOR": lote.codigoLocalizador,
+              DESCRIÇÃO: info.descricao,
+              QTD: sep,
+              ENDEREÇO: origemStr,
+              LOTE: lote.lote,
+              VALIDADE: lote.validade,
+              _chaveSaldo: chaveOrigem,
+              _lote: lote.lote,
+              _validade: lote.validade,
+              _enderecoPicking: info.enderecoPicking,
+              _setor: info.setor,
+              _saldoNegativo: info.somaSaldoNegativo,
+              _percSaldoNegativo: info.percSaldoNegativo
+            });
+            geradas++;
+          }
+        }
+      });
+
+      aplicarOrdenacaoEtiquetas();
+
+      if (currentModalType === 'negativo') {
+        openWmsModal('negativo');
+      }
+
+      if (geradas > 0 && typeof switchTab === 'function') {
+        switchTab('etiquetas');
+      }
+
+      showGlobalAlert(
+        `Validação Saldo Negativo: ${geradas} etiqueta(s) gerada(s) (≤ 80%) | ${retidasAnalise} mantida(s) para análise (> 80% ou sem saldo) | ${bloqueadasDuplicidade} bloqueada(s) por duplicidade/movimentação.`,
+        geradas > 0 ? "sucesso" : "info"
+      );
+    };
+
+    window.forcarGeracaoEtiquetaNegativoManual = (produtoCod, origemEnd) => {
+      const itemRaw = produtosSaldoNegativo.find(p =>
+        String(p.produto).trim() === String(produtoCod).trim() &&
+        String(p.origem).trim().toUpperCase() === String(origemEnd).trim().toUpperCase()
+      );
+      if (!itemRaw) return;
+      const info = calcularDadosSaldoNegativo(itemRaw);
+
+      if (info.jaNaListaEtiquetas) {
+        return showGlobalAlert(`O produto ${info.produto} já possui etiqueta na lista de exportação atual.`, "erro");
+      }
+
+      const confirma = confirm(
+        `ATENÇÃO — ANÁLISE DE SALDO NEGATIVO (${info.percSaldoNegativo.toFixed(1)}%)
+
+` +
+        `Produto: ${info.produto} - ${info.descricao}
+` +
+        `Solicitado na Origem: ${info.qtdSolicitadaOrigem} un.
+` +
+        `Saldo no Picking (${info.enderecoPicking}): ${info.somaSaldoNegativo} un.
+` +
+        `Motivo da retenção: ${info.motivoBloqueio}
+
+` +
+        `Deseja confirmar que o saldo físico no picking foi verificado e liberar a etiqueta manualmente?`
+      );
+      if (!confirma) return;
+
+      const codigoStr = String(info.produto).trim();
+      const origemStr = String(info.origem || '').trim().toUpperCase();
+      const chaveOrigem = `${codigoStr}-${origemStr}`;
+      const lotesOrigem = estoquePorEndereco[chaveOrigem] || [];
+      const saldoDispOrigem = lotesOrigem.reduce((acc, l) => acc + l.saldoAtual, 0);
+
+      if (saldoDispOrigem <= 0) {
+        return showGlobalAlert(`O endereço de origem ${origemStr} não possui saldo positivo disponível para gerar etiqueta.`, "erro");
+      }
+
+      const qtdAlocar = Math.min(info.qtdPendente, saldoDispOrigem);
+      let restante = qtdAlocar;
+
+      for (const lote of lotesOrigem) {
+        if (restante <= 0) break;
+        if (lote.saldoAtual > 0) {
+          const sep = Math.min(restante, lote.saldoAtual);
+          lote.saldoAtual -= sep;
+          restante -= sep;
+
+          etiquetasExportar.push({
+            ROMANEIO: info.romaneio || '-',
+            CÓDIGO: codigoStr,
+            "CÓD. LOCALIZADOR": lote.codigoLocalizador,
+            DESCRIÇÃO: info.descricao,
+            QTD: sep,
+            ENDEREÇO: origemStr,
+            LOTE: lote.lote,
+            VALIDADE: lote.validade,
+            _chaveSaldo: chaveOrigem,
+            _lote: lote.lote,
+            _validade: lote.validade,
+            _enderecoPicking: info.enderecoPicking,
+            _setor: info.setor,
+            _saldoNegativo: info.somaSaldoNegativo,
+            _percSaldoNegativo: info.percSaldoNegativo
+          });
+        }
+      }
+
+      aplicarOrdenacaoEtiquetas();
+      openWmsModal('negativo');
+      showGlobalAlert(`Etiqueta do produto ${codigoStr} liberada manualmente após análise!`, "sucesso");
+    };
+
+    function obterDadosNegativosOrdenados() {
+      const criterio = document.getElementById('select-ordem-wms-negativo')?.value || 'maior_negativo';
+      const enriquecidos = produtosSaldoNegativo.map(item => calcularDadosSaldoNegativo(item));
+      return ordenarListaPorCriterio(enriquecidos, criterio);
+    }
+
     window.openWmsModal = (type) => {
       currentModalType = type;
       const modal = document.getElementById('modal-wms-backdrop');
       const title = document.getElementById('modal-wms-title');
+      const subtitle = document.getElementById('modal-wms-subtitle');
+      const footerInfo = document.getElementById('modal-wms-footer-info');
       const thead = document.getElementById('modal-wms-thead');
       const tbody = document.getElementById('modal-wms-tbody');
+      const wrapOrdemNeg = document.getElementById('wrap-ordem-wms-negativo');
+      const btnGerarNeg = document.getElementById('btn-wms-gerar-etiquetas-neg');
       
       thead.innerHTML = ''; tbody.innerHTML = '';
+      subtitle.classList.add('hidden');
+      footerInfo.textContent = '';
+      wrapOrdemNeg.classList.add('hidden');
+      btnGerarNeg.classList.add('hidden');
+
       let data = []; let headers = [];
 
       if (type === 'somente_origem') {
@@ -2505,13 +2839,23 @@
         headers = ['Romaneio', 'Produto', 'Descrição', 'Endereço Origem', 'Qtd Pendente'];
       } else if (type === 'negativo') {
         title.textContent = 'Alerta: Saldo Negativo no Picking';
-        data = produtosSaldoNegativo;
-        headers = ['Romaneio', 'Produto', 'Descrição', 'Endereço Origem', 'Qtd Pendente', 'Saldos Negativos (Picking)'];
+        subtitle.textContent = 'Regra de Etiquetas: geração automática permitida até 80% de saldo negativo. Acima de 80%, o item permanece retido para conferência de transferência no picking.';
+        subtitle.classList.remove('hidden');
+        wrapOrdemNeg.classList.remove('hidden');
+        btnGerarNeg.classList.remove('hidden');
+
+        data = obterDadosNegativosOrdenados();
+        const qtdLiberados = data.filter(d => d.statusRegra === 'LIBERADO').length;
+        const qtdAnalise = data.filter(d => d.statusRegra === 'ANALISE_PICKING').length;
+        const qtdDuplicados = data.filter(d => d.statusRegra === 'DUPLICADO').length;
+        footerInfo.innerHTML = `<span class="font-bold text-green-700">${qtdLiberados} liberado(s) (≤ 80%)</span> • <span class="font-bold text-amber-700">${qtdAnalise} em análise (> 80%)</span> • <span class="font-bold text-blue-700">${qtdDuplicados} já movimentado(s)/na lista</span>`;
+
+        headers = ['Romaneio', 'Produto', 'Descrição', 'Setor', 'End. Origem', 'Solic. Origem', 'Qtd Pend.', 'Saldos Negativos (Picking)', '% Saldo Neg.', 'Status / Ação'];
       }
 
       headers.forEach(h => {
         let th = document.createElement('th');
-        th.className = 'px-4 py-3 font-semibold text-gray-600 tracking-wider';
+        th.className = 'px-3 py-3 font-semibold text-gray-600 tracking-wider text-xs uppercase';
         th.textContent = h;
         thead.appendChild(th);
       });
@@ -2519,32 +2863,70 @@
       data.forEach(item => {
         let tr = document.createElement('tr');
         tr.className = 'hover:bg-blue-50';
-        tr.innerHTML = `
-          <td class="px-4 py-2 border-t font-medium text-gray-700">${item.romaneio}</td>
-          <td class="px-4 py-2 border-t font-bold text-gray-900">${item.produto}</td>
-          <td class="px-4 py-2 border-t text-gray-600 text-xs">${item.descricao}</td>
-          <td class="px-4 py-2 border-t text-gray-700">${item.origem}</td>
-          <td class="px-4 py-2 border-t font-bold text-gray-800">${item.qtd}</td>
-        `;
 
-        if (type === 'outros') {
-          let tdExtra = document.createElement('td');
-          tdExtra.className = 'px-4 py-2 border-t max-w-sm';
-          tdExtra.innerHTML = item.altEnds.map(a => 
-            `<div class="inline-flex items-center bg-blue-50 border border-blue-200 text-blue-800 text-xs rounded px-2 py-1 mr-2 mb-1 shadow-sm whitespace-nowrap">
-              <span class="font-bold mr-1">${a.endereco}</span> <span class="text-blue-600 opacity-80">(${a.qtd} un)</span>
-            </div>`
-          ).join('');
-          tr.appendChild(tdExtra);
-        } else if (type === 'negativo') {
-          let tdExtra = document.createElement('td');
-          tdExtra.className = 'px-4 py-2 border-t max-w-sm';
-          tdExtra.innerHTML = item.locaisNegativos.map(a => 
-            `<div class="inline-flex items-center bg-red-50 border border-red-200 text-red-800 text-xs rounded px-2 py-1 mr-2 mb-1 shadow-sm whitespace-nowrap">
-              <span class="font-bold mr-1">${a.endereco}</span> <span class="text-red-600 font-bold">(${a.qtd})</span>
-            </div>`
-          ).join('');
-          tr.appendChild(tdExtra);
+        if (type === 'negativo') {
+          const percFmt = `${item.percSaldoNegativo.toFixed(1).replace('.', ',')}%`;
+          const percBadgeClass = item.percSaldoNegativo > 80
+            ? 'bg-red-100 text-red-800 border-red-300'
+            : 'bg-emerald-100 text-emerald-800 border-emerald-300';
+
+          let acaoHtml = '';
+          if (item.statusRegra === 'LIBERADO') {
+            acaoHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-green-100 text-green-800" title="${item.motivoBloqueio}">
+              <i class="fas fa-check-circle mr-1"></i> Liberado (≤ 80%)
+            </span>`;
+          } else if (item.statusRegra === 'DUPLICADO') {
+            acaoHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-blue-100 text-blue-800" title="${item.motivoBloqueio}">
+              <i class="fas fa-ban mr-1"></i> Já Movimentado / Lista
+            </span>`;
+          } else {
+            acaoHtml = `<div class="flex flex-col items-center gap-1">
+              <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300" title="${item.motivoBloqueio}">
+                <i class="fas fa-search mr-1"></i> Análise Picking (> 80%)
+              </span>
+              <button type="button" onclick="forcarGeracaoEtiquetaNegativoManual('${item.produto}', '${item.origem}')" class="text-[10px] font-bold text-blue-700 hover:underline">
+                Liberar após conferência
+              </button>
+            </div>`;
+          }
+
+          tr.innerHTML = `
+            <td class="px-3 py-2 border-t font-medium text-gray-700 text-xs">${item.romaneio}</td>
+            <td class="px-3 py-2 border-t font-bold text-gray-900">${item.produto}</td>
+            <td class="px-3 py-2 border-t text-gray-600 text-xs max-w-[200px] truncate" title="${item.descricao}">${item.descricao}</td>
+            <td class="px-3 py-2 border-t text-xs font-bold text-blue-900">${item.setor}</td>
+            <td class="px-3 py-2 border-t font-mono text-xs text-gray-700">${item.origem}</td>
+            <td class="px-3 py-2 border-t font-semibold text-gray-800 text-right">${item.qtdSolicitadaOrigem}</td>
+            <td class="px-3 py-2 border-t font-bold text-gray-900 text-right">${item.qtdPendente}</td>
+            <td class="px-3 py-2 border-t max-w-xs">${item.locaisNegativos.map(a =>
+              `<div class="inline-flex items-center bg-red-50 border border-red-200 text-red-800 text-xs rounded px-2 py-0.5 mr-1 mb-1 shadow-2xs whitespace-nowrap font-mono">
+                <span class="font-bold mr-1">${a.endereco}</span> <span class="text-red-600 font-bold">(${a.qtd})</span>
+              </div>`
+            ).join('')}</td>
+            <td class="px-3 py-2 border-t text-center">
+              <span class="inline-block px-2 py-0.5 rounded border text-xs font-black ${percBadgeClass}">${percFmt}</span>
+            </td>
+            <td class="px-3 py-2 border-t text-center">${acaoHtml}</td>
+          `;
+        } else {
+          tr.innerHTML = `
+            <td class="px-4 py-2 border-t font-medium text-gray-700">${item.romaneio}</td>
+            <td class="px-4 py-2 border-t font-bold text-gray-900">${item.produto}</td>
+            <td class="px-4 py-2 border-t text-gray-600 text-xs">${item.descricao}</td>
+            <td class="px-4 py-2 border-t text-gray-700">${item.origem}</td>
+            <td class="px-4 py-2 border-t font-bold text-gray-800">${item.qtd}</td>
+          `;
+
+          if (type === 'outros') {
+            let tdExtra = document.createElement('td');
+            tdExtra.className = 'px-4 py-2 border-t max-w-sm';
+            tdExtra.innerHTML = item.altEnds.map(a => 
+              `<div class="inline-flex items-center bg-blue-50 border border-blue-200 text-blue-800 text-xs rounded px-2 py-1 mr-2 mb-1 shadow-sm whitespace-nowrap">
+                <span class="font-bold mr-1">${a.endereco}</span> <span class="text-blue-600 opacity-80">(${a.qtd} un)</span>
+              </div>`
+            ).join('');
+            tr.appendChild(tdExtra);
+          }
         }
         tbody.appendChild(tr);
       });
@@ -2573,8 +2955,22 @@
           dataToExport.push(row);
         });
       } else if (currentModalType === 'negativo') {
-        produtosSaldoNegativo.forEach(item => {
-          let row = { "Romaneio": item.romaneio, "Produto": item.produto, "Descrição": item.descricao, "Endereço Origem": item.origem, "Qtd Pendente": item.qtd };
+        const listaOrdenada = obterDadosNegativosOrdenados();
+        listaOrdenada.forEach(item => {
+          let row = {
+            "Romaneio": item.romaneio,
+            "Produto": item.produto,
+            "Descrição": item.descricao,
+            "Setor": item.setor,
+            "Endereço Origem": item.origem,
+            "Endereço Picking": item.enderecoPicking,
+            "Qtd Solicitada Origem": item.qtdSolicitadaOrigem,
+            "Qtd Pendente": item.qtdPendente,
+            "Saldo Negativo Total": item.somaSaldoNegativo,
+            "% Saldo Negativo": Number(item.percSaldoNegativo.toFixed(2)),
+            "Regra Etiqueta (<= 80%)": item.statusRegra === 'LIBERADO' ? 'Liberado' : (item.statusRegra === 'DUPLICADO' ? 'Já Movimentado / Duplicado' : 'Análise Picking (> 80%)'),
+            "Observação": item.motivoBloqueio
+          };
           item.locaisNegativos.forEach((loc, index) => { row[`End. Negativo ${index + 1}`] = loc.endereco; row[`Saldo Neg. ${index + 1}`] = loc.qtd; });
           dataToExport.push(row);
         });
@@ -2615,11 +3011,25 @@
           return [String(item.romaneio), String(item.produto), String(item.descricao), String(item.origem), String(item.qtd), opcoesStr];
         });
       } else if (currentModalType === 'negativo') {
-        head = [['Romaneio', 'Produto', 'Descrição', 'End. Origem', 'Qtd Pend.', 'Saldos Negativos (Picking)']];
-        body = produtosSaldoNegativo.map(item => {
-          totalUnidades += Number(item.qtd) || 0;
+        const listaOrdenada = obterDadosNegativosOrdenados();
+        head = [['Romaneio', 'Produto', 'Descrição', 'Setor', 'Origem', 'Solic.', 'Pend.', 'Saldos Negativos', '% Neg.', 'Status']];
+        body = listaOrdenada.map(item => {
+          totalUnidades += Number(item.qtdPendente) || 0;
           const negStr = item.locaisNegativos.map(l => `${l.endereco} (${l.qtd})`).join(' | ');
-          return [String(item.romaneio), String(item.produto), String(item.descricao), String(item.origem), String(item.qtd), negStr];
+          const percStr = `${item.percSaldoNegativo.toFixed(1).replace('.', ',')}%`;
+          const statusStr = item.statusRegra === 'LIBERADO' ? 'Liberado' : (item.statusRegra === 'DUPLICADO' ? 'Movimentado' : 'Análise (>80%)');
+          return [
+            String(item.romaneio),
+            String(item.produto),
+            String(item.descricao),
+            String(item.setor),
+            String(item.origem),
+            String(item.qtdSolicitadaOrigem),
+            String(item.qtdPendente),
+            negStr,
+            percStr,
+            statusStr
+          ];
         });
       }
 
@@ -2642,28 +3052,41 @@
       doc.setFontSize(8.5);
       doc.text(`Emissão: ${dataHora}   |   Itens: ${body.length}   |   Total Pendente: ${totalUnidades.toLocaleString('pt-BR')} un.`, 14, 22);
 
+      const colStyles = currentModalType === 'negativo' ? {
+        0: { cellWidth: 20 },
+        1: { cellWidth: 18, fontStyle: 'bold' },
+        2: { cellWidth: 58 },
+        3: { cellWidth: 26 },
+        4: { cellWidth: 26 },
+        5: { cellWidth: 15, halign: 'right' },
+        6: { cellWidth: 15, halign: 'right', fontStyle: 'bold' },
+        7: { cellWidth: 'auto' },
+        8: { cellWidth: 18, halign: 'center', fontStyle: 'bold' },
+        9: { cellWidth: 24, halign: 'center' }
+      } : (isLandscape ? {
+        0: { cellWidth: 22 },
+        1: { cellWidth: 20, fontStyle: 'bold' },
+        2: { cellWidth: 75 },
+        3: { cellWidth: 32 },
+        4: { cellWidth: 22, halign: 'right', fontStyle: 'bold' },
+        5: { cellWidth: 'auto' }
+      } : {
+        0: { cellWidth: 24 },
+        1: { cellWidth: 22, fontStyle: 'bold' },
+        2: { cellWidth: 'auto' },
+        3: { cellWidth: 34 },
+        4: { cellWidth: 24, halign: 'right', fontStyle: 'bold' }
+      });
+
       doc.autoTable({
         head: head,
         body: body,
         startY: 27,
         margin: { left: 10, right: 10, bottom: 14 },
-        styles: { fontSize: 8, cellPadding: 2, overflow: 'linebreak', textColor: [31, 41, 55] },
-        headStyles: { fillColor: [29, 78, 216], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8 },
+        styles: { fontSize: 7.5, cellPadding: 1.8, overflow: 'linebreak', textColor: [31, 41, 55] },
+        headStyles: { fillColor: [29, 78, 216], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 7.5 },
         alternateRowStyles: { fillColor: [248, 250, 252] },
-        columnStyles: isLandscape ? {
-          0: { cellWidth: 22 },
-          1: { cellWidth: 20, fontStyle: 'bold' },
-          2: { cellWidth: 75 },
-          3: { cellWidth: 32 },
-          4: { cellWidth: 22, halign: 'right', fontStyle: 'bold' },
-          5: { cellWidth: 'auto' }
-        } : {
-          0: { cellWidth: 24 },
-          1: { cellWidth: 22, fontStyle: 'bold' },
-          2: { cellWidth: 'auto' },
-          3: { cellWidth: 34 },
-          4: { cellWidth: 24, halign: 'right', fontStyle: 'bold' }
-        },
+        columnStyles: colStyles,
         didDrawPage: (data) => {
           const pageCount = doc.internal.getNumberOfPages();
           doc.setFontSize(7.5);
@@ -2719,6 +3142,17 @@
         return false;
       }
 
+      // Busca metadados de picking, setor e saldo negativo para enriquecer a etiqueta
+      const itemNegMatch = (produtosSaldoNegativo || []).find(p => String(p.produto).trim() === String(codigoInput).trim());
+      const infoNegMatch = itemNegMatch ? calcularDadosSaldoNegativo(itemNegMatch) : null;
+      const regAtendMatch = (typeof registrosAtendimentoConsolidados !== 'undefined' ? registrosAtendimentoConsolidados : [])
+        .find(r => String(r.produto).trim() === String(codigoInput).trim());
+
+      const endPickingMeta = infoNegMatch?.enderecoPicking || regAtendMatch?.enderecoPicking || '-';
+      const setorMeta = infoNegMatch?.setor || regAtendMatch?.setor || (enderecoEscolhido.split('-')[0] || '-');
+      const saldoNegMeta = infoNegMatch?.somaSaldoNegativo || 0;
+      const percNegMeta = infoNegMatch?.percSaldoNegativo || 0;
+
       let qtdRestante = qtdSolicitada;
       for (let lote of lotesDisponiveis) {
         if (qtdRestante <= 0) break;
@@ -2737,7 +3171,11 @@
             VALIDADE: lote.validade,
             _chaveSaldo: chaveSaldo,
             _lote: lote.lote,
-            _validade: lote.validade
+            _validade: lote.validade,
+            _enderecoPicking: endPickingMeta,
+            _setor: setorMeta,
+            _saldoNegativo: saldoNegMeta,
+            _percSaldoNegativo: percNegMeta
           });
         }
       }
@@ -2745,7 +3183,7 @@
       document.getElementById('input-codigo').value = '';
       document.getElementById('input-qtd').value = '';
       document.getElementById('input-codigo').focus();
-      atualizarTabelaEtiquetas();
+      aplicarOrdenacaoEtiquetas();
       return true;
     }
 
@@ -2967,15 +3405,24 @@
       document.getElementById('btn-limpar').disabled = isEmpty;
       document.getElementById('btn-somente-pdf').disabled = isEmpty;
 
-      if (isEmpty) tbody.innerHTML = '<tr><td colspan="9" class="p-6 text-center text-gray-500 italic">Nenhum produto adicionado à lista.</td></tr>';
+      if (isEmpty) tbody.innerHTML = '<tr><td colspan="11" class="p-6 text-center text-gray-500 italic">Nenhum produto adicionado à lista.</td></tr>';
       else etiquetasExportar.forEach((item, index) => {
+        const negBadge = item._saldoNegativo < 0
+          ? `<span class="inline-block px-1.5 py-0.5 rounded text-[11px] font-bold ${item._percSaldoNegativo > 80 ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-900'}">${item._saldoNegativo} (${Number(item._percSaldoNegativo || 0).toFixed(0)}%)</span>`
+          : `<span class="text-xs text-gray-400">-</span>`;
+
         tbody.innerHTML += `<tr class="border-b hover:bg-gray-50 bg-white">
           <td class="p-3 text-xs font-semibold text-gray-600">${item.ROMANEIO || '-'}</td>
           <td class="p-3 font-medium">${item.CÓDIGO}</td>
           <td class="p-3 text-xs text-gray-500 font-mono">${item["CÓD. LOCALIZADOR"]}</td>
-          <td class="p-3 truncate max-w-[200px]" title="${item.DESCRIÇÃO}">${item.DESCRIÇÃO}</td>
+          <td class="p-3 truncate max-w-[180px]" title="${item.DESCRIÇÃO}">${item.DESCRIÇÃO}</td>
           <td class="p-3 font-bold text-blue-700">${item.QTD}</td>
-          <td class="p-3 font-semibold">${item.ENDEREÇO}</td>
+          <td class="p-3 font-semibold font-mono text-xs">${item.ENDEREÇO}</td>
+          <td class="p-3 text-xs">
+            <div class="font-mono font-bold text-blue-900">${item._enderecoPicking || '-'}</div>
+            <div class="text-[10px] text-gray-500">${item._setor || '-'}</div>
+          </td>
+          <td class="p-3 text-xs whitespace-nowrap">${negBadge}</td>
           <td class="p-3 text-xs font-mono whitespace-nowrap">
             <div class="inline-flex items-center gap-1.5">
               <span class="font-bold text-gray-800">${item.LOTE}</span>
@@ -3278,8 +3725,9 @@
 
     document.getElementById('btn-somente-pdf').addEventListener('click', () => {
       if (etiquetasExportar.length === 0) return;
-      gerarPDFBipagemZebra(etiquetasExportar);
-      showGlobalAlert("PDF de bipagem (Zebra) gerado com sucesso!", "sucesso");
+      const listaOrdenada = obterListaEtiquetasOrdenada();
+      gerarPDFBipagemZebra(listaOrdenada);
+      showGlobalAlert("PDF de bipagem (Zebra) gerado na ordem selecionada!", "sucesso");
     });
 
     function gerarExcelEtiquetas(listaItens, nomeArquivo = "Etiquetas_Exportadas.xls") {
@@ -3316,9 +3764,10 @@
 
     document.getElementById('btn-exportar').addEventListener('click', () => {
       if (etiquetasExportar.length === 0) return;
-      gerarExcelEtiquetas(etiquetasExportar, "Etiquetas_Exportadas.xls");
-      gerarPDFBipagemZebra(etiquetasExportar);
-      showGlobalAlert('Planilha Excel 97-2003 (.xls) e PDF de bipagem Zebra exportados localmente!', 'sucesso');
+      const listaOrdenada = obterListaEtiquetasOrdenada();
+      gerarExcelEtiquetas(listaOrdenada, "Etiquetas_Exportadas.xls");
+      gerarPDFBipagemZebra(listaOrdenada);
+      showGlobalAlert('Planilha Excel 97-2003 (.xls) e PDF de bipagem Zebra exportados na ordem selecionada!', 'sucesso');
     });
 
     document.getElementById('btn-salvar-firebase-etiquetas').addEventListener('click', async () => {
