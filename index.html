@@ -407,8 +407,8 @@
             </div>
           </div>
           <div class="flex flex-wrap gap-2">
-            <button type="button" id="btn-gerar-lote-negativos" onclick="gerarEtiquetasSaldoNegativoAuto()" class="bg-amber-600 text-white px-3 py-1.5 rounded hover:bg-amber-700 text-xs font-bold transition shadow-sm" title="Importa saldos negativos validados (≥ 80% e sem duplicidade no picking)">
-              <i class="fas fa-bolt mr-1"></i> Importar Saldo Negativo (≥ 80%)
+            <button type="button" id="btn-gerar-lote-negativos" onclick="gerarEtiquetasSaldoNegativoAuto()" class="bg-amber-600 text-white px-3 py-1.5 rounded hover:bg-amber-700 text-xs font-bold transition shadow-sm" title="Importa saldos negativos validados (> 70% e sem duplicidade no picking)">
+              <i class="fas fa-bolt mr-1"></i> Importar Saldo Negativo (> 70%)
             </button>
             <button id="btn-limpar" class="bg-red-100 text-red-700 border border-red-300 px-3 py-1.5 rounded hover:bg-red-200 disabled:opacity-50 text-xs font-bold transition" disabled>
               <i class="fas fa-trash-alt mr-1"></i> Limpar Lista
@@ -825,8 +825,8 @@
               <option value="setor">Setor (A-Z)</option>
             </select>
           </div>
-          <button id="btn-wms-gerar-etiquetas-neg" onclick="gerarEtiquetasSaldoNegativoAuto()" class="hidden bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 rounded text-xs font-bold shadow flex items-center gap-1.5" title="Envia para o Gerador de Etiquetas apenas os itens com % Saldo Negativo ≥ 80% e sem duplicidade no picking">
-            <i class="fas fa-tags"></i> Gerar Etiquetas (≥ 80%)
+          <button id="btn-wms-gerar-etiquetas-neg" onclick="gerarEtiquetasSaldoNegativoAuto()" class="hidden bg-amber-600 hover:bg-amber-700 text-white px-3.5 py-1.5 rounded text-xs font-bold shadow flex items-center gap-1.5" title="Envia para o Gerador de Etiquetas apenas os itens com % Saldo Negativo > 70% e sem duplicidade no picking">
+            <i class="fas fa-tags"></i> Gerar Etiquetas (> 70%)
           </button>
           <button id="btn-wms-export-pdf" class="bg-red-600 hover:bg-red-700 text-white px-4 py-1.5 rounded text-sm font-semibold shadow flex items-center gap-2">
             <i class="fas fa-file-pdf"></i> Exportar PDF
@@ -1591,26 +1591,26 @@
             const rowsFormatted = window.XLSX.utils.sheet_to_json(sheet, { raw: false, defval: "" });
 
             const extrairTextoPuroNumerico = (rawVal, fmtVal) => {
+              const sFmt = fmtVal !== undefined && fmtVal !== null ? String(fmtVal).trim() : "";
               if (rawVal === undefined || rawVal === null || rawVal === "") {
-                return fmtVal !== undefined && fmtVal !== null ? String(fmtVal).trim() : "";
+                return sFmt;
               }
-              // Se o Excel converteu um número inteiro em Date por causa da formatação da célula,
-              // reconverte o Date de volta para o serial numérico inteiro do Excel!
               if (rawVal instanceof Date && !isNaN(rawVal.getTime())) {
                 const excelEpoch = Date.UTC(1899, 11, 30);
                 const serial = Math.round((rawVal.getTime() - excelEpoch) / 86400000);
-                return String(serial);
+                return String(serial).trim();
               }
               if (typeof rawVal === "number") {
-                return String(Math.round(rawVal));
+                if (sFmt && /^0+\d+$/.test(sFmt) && Number(sFmt) === Math.round(rawVal)) {
+                  return sFmt;
+                }
+                return String(Math.round(rawVal)).trim();
               }
-              const sFmt = fmtVal !== undefined && fmtVal !== null ? String(fmtVal).trim() : "";
               const sRaw = String(rawVal).trim();
-              // Se o texto formatado virou data (ex: 12/05/2592) mas o valor bruto não tem barra, usa o bruto
               if (/[\/]/.test(sFmt) && !/[\/]/.test(sRaw)) {
                 return sRaw;
               }
-              return sFmt || sRaw;
+              return (sFmt || sRaw).trim();
             };
 
             const normalizedRows = rowsRaw.map((row, idx) => {
@@ -2552,7 +2552,7 @@
         : (absSaldoNegativo > 0 ? 100 : 0);
 
       const percentualInteiro = Math.round(valorPercentual); // 2 dígitos (ex: 79%) ou 3 dígitos se passar de 100 (ex: 115%)
-      const geraEtiqueta = percentualInteiro >= 80;
+      const geraEtiqueta = percentualInteiro > 70;
       const textoPorcentagem = `${percentualInteiro}%`;
       const percSaldoNegativo = percentualInteiro;
 
@@ -2579,7 +2579,7 @@
       // - Permite geração automática quando percentual inteiro >= 80% e não houver duplicidade
       // - Quando for menor que 80%, mantém o produto retido para análise e verificação do saldo no picking
       let statusRegra = 'LIBERADO';
-      let motivoBloqueio = `Percentual ≥ 80% (${textoPorcentagem}) e validado no picking.`;
+      let motivoBloqueio = `Percentual > 70% (${textoPorcentagem}) e validado no picking.`;
 
       if (jaNaListaEtiquetas) {
         statusRegra = 'DUPLICADO';
@@ -2587,8 +2587,8 @@
       } else if (!geraEtiqueta) {
         statusRegra = 'ANALISE_PICKING';
         motivoBloqueio = jaMovimentadoSemTransf
-          ? `Já movimentado (${totalJaMovimentado} un.) sem transferência e saldo neg. de ${textoPorcentagem} (< 80%). Retido para análise.`
-          : `Percentual de saldo negativo (${textoPorcentagem}) abaixo do mínimo de 80%. Retido para análise no picking.`;
+          ? `Já movimentado (${totalJaMovimentado} un.) sem transferência e saldo neg. de ${textoPorcentagem} (≤ 70%). Retido para análise.`
+          : `Percentual de saldo negativo (${textoPorcentagem}) até 70% (mínimo: acima de 70%). Retido para análise no picking.`;
       } else if (jaMovimentadoSemTransf && totalJaMovimentado >= qtdSolicitadaOrigem) {
         statusRegra = 'DUPLICADO';
         motivoBloqueio = `Total solicitado (${qtdSolicitadaOrigem} un.) já movimentado (${totalJaMovimentado} un.) aguardando transferência.`;
@@ -2707,10 +2707,10 @@
               DESCRIÇÃO: info.descricao,
               QTD: sep,
               ENDEREÇO: origemStr,
-              LOTE: lote.lote,
+              LOTE: String(lote.lote || "N/D").trim(),
               VALIDADE: lote.validade,
               _chaveSaldo: chaveOrigem,
-              _lote: lote.lote,
+              _lote: String(lote.lote || "N/D").trim(),
               _validade: lote.validade,
               _enderecoPicking: info.enderecoPicking,
               _setor: info.setor,
@@ -2733,7 +2733,7 @@
       }
 
       showGlobalAlert(
-        `Validação Saldo Negativo: ${geradas} etiqueta(s) gerada(s) (≥ 80%) | ${retidasAnalise} mantida(s) para análise (< 80% ou sem saldo) | ${bloqueadasDuplicidade} bloqueada(s) por duplicidade/movimentação.`,
+        `Validação Saldo Negativo: ${geradas} etiqueta(s) gerada(s) (> 70%) | ${retidasAnalise} mantida(s) para análise (≤ 70% ou sem saldo) | ${bloqueadasDuplicidade} bloqueada(s) por duplicidade/movimentação.`,
         geradas > 0 ? "sucesso" : "info"
       );
     };
@@ -2794,10 +2794,10 @@
             DESCRIÇÃO: info.descricao,
             QTD: sep,
             ENDEREÇO: origemStr,
-            LOTE: lote.lote,
+            LOTE: String(lote.lote || "N/D").trim(),
             VALIDADE: lote.validade,
             _chaveSaldo: chaveOrigem,
-            _lote: lote.lote,
+            _lote: String(lote.lote || "N/D").trim(),
             _validade: lote.validade,
             _enderecoPicking: info.enderecoPicking,
             _setor: info.setor,
@@ -2851,7 +2851,7 @@
         headers = ['Romaneio', 'Produto', 'Descrição', 'Endereço Origem', 'Qtd Pendente'];
       } else if (type === 'negativo') {
         title.textContent = 'Alerta: Saldo Negativo no Picking';
-        subtitle.textContent = 'Regra de Etiquetas: geração automática permitida a partir de 80% (≥ 80%) de saldo negativo. Abaixo de 80%, o item permanece retido para conferência de transferência no picking.';
+        subtitle.textContent = 'Regra de Etiquetas: geração automática permitida acima de 70% (> 70%) de saldo negativo. Até 70%, o item permanece retido para conferência de transferência no picking.';
         subtitle.classList.remove('hidden');
         wrapOrdemNeg.classList.remove('hidden');
         btnGerarNeg.classList.remove('hidden');
@@ -2860,7 +2860,7 @@
         const qtdLiberados = data.filter(d => d.statusRegra === 'LIBERADO').length;
         const qtdAnalise = data.filter(d => d.statusRegra === 'ANALISE_PICKING').length;
         const qtdDuplicados = data.filter(d => d.statusRegra === 'DUPLICADO').length;
-        footerInfo.innerHTML = `<span class="font-bold text-green-700">${qtdLiberados} liberado(s) (≥ 80%)</span> • <span class="font-bold text-amber-700">${qtdAnalise} em análise (< 80%)</span> • <span class="font-bold text-blue-700">${qtdDuplicados} já movimentado(s)/na lista</span>`;
+        footerInfo.innerHTML = `<span class="font-bold text-green-700">${qtdLiberados} liberado(s) (> 70%)</span> • <span class="font-bold text-amber-700">${qtdAnalise} em análise (≤ 70%)</span> • <span class="font-bold text-blue-700">${qtdDuplicados} já movimentado(s)/na lista</span>`;
 
         headers = ['Romaneio', 'Produto', 'Descrição', 'Setor', 'End. Origem', 'Solic. Origem', 'Qtd Pend.', 'Saldos Negativos (Picking)', '% Saldo Neg.', 'Status / Ação'];
       }
@@ -2885,7 +2885,7 @@
           let acaoHtml = '';
           if (item.statusRegra === 'LIBERADO') {
             acaoHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-green-100 text-green-800" title="${item.motivoBloqueio}">
-              <i class="fas fa-check-circle mr-1"></i> Liberado (≥ 80%)
+              <i class="fas fa-check-circle mr-1"></i> Liberado (> 70%)
             </span>`;
           } else if (item.statusRegra === 'DUPLICADO') {
             acaoHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-blue-100 text-blue-800" title="${item.motivoBloqueio}">
@@ -2894,7 +2894,7 @@
           } else {
             acaoHtml = `<div class="flex flex-col items-center gap-1">
               <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300" title="${item.motivoBloqueio}">
-                <i class="fas fa-search mr-1"></i> Análise Picking (< 80%)
+                <i class="fas fa-search mr-1"></i> Análise Picking (≤ 70%)
               </span>
               <button type="button" onclick="forcarGeracaoEtiquetaNegativoManual('${item.produto}', '${item.origem}')" class="text-[10px] font-bold text-blue-700 hover:underline">
                 Liberar após conferência
@@ -2980,7 +2980,7 @@
             "Qtd Pendente": item.qtdPendente,
             "Saldo Negativo Total": item.somaSaldoNegativo,
             "% Saldo Negativo": item.textoPorcentagem,
-            "Regra Etiqueta (>= 80%)": item.statusRegra === 'LIBERADO' ? 'Liberado' : (item.statusRegra === 'DUPLICADO' ? 'Já Movimentado / Duplicado' : 'Análise Picking (< 80%)'),
+            "Regra Etiqueta (> 70%)": item.statusRegra === 'LIBERADO' ? 'Liberado' : (item.statusRegra === 'DUPLICADO' ? 'Já Movimentado / Duplicado' : 'Análise Picking (≤ 70%)'),
             "Observação": item.motivoBloqueio
           };
           item.locaisNegativos.forEach((loc, index) => { row[`End. Negativo ${index + 1}`] = loc.endereco; row[`Saldo Neg. ${index + 1}`] = loc.qtd; });
@@ -3029,7 +3029,7 @@
           totalUnidades += Number(item.qtdPendente) || 0;
           const negStr = item.locaisNegativos.map(l => `${l.endereco} (${l.qtd})`).join(' | ');
           const percStr = item.textoPorcentagem;
-          const statusStr = item.statusRegra === 'LIBERADO' ? 'Liberado' : (item.statusRegra === 'DUPLICADO' ? 'Movimentado' : 'Análise (<80%)');
+          const statusStr = item.statusRegra === 'LIBERADO' ? 'Liberado' : (item.statusRegra === 'DUPLICADO' ? 'Movimentado' : 'Análise (≤70%)');
           return [
             String(item.romaneio),
             String(item.produto),
@@ -3122,7 +3122,8 @@
         const saldo = parseNum(item["SALDO"]);
         
         const loteBruto = item["LOTE"];
-        const lote = (loteBruto !== undefined && loteBruto !== null && String(loteBruto) !== "") ? String(loteBruto) : "N/D";
+        const loteLimpo = (loteBruto !== undefined && loteBruto !== null) ? String(loteBruto).trim() : "";
+        const lote = loteLimpo !== "" ? loteLimpo : "N/D";
         const validade = formatarValidade(item["VALIDADE"]);
         const codigoLocalizador = (item["CODIGO LOCALIZADOR"] !== undefined && String(item["CODIGO LOCALIZADOR"]) !== "") ? String(item["CODIGO LOCALIZADOR"]) : "N/D";
 
@@ -3179,10 +3180,10 @@
             DESCRIÇÃO: descRessup,
             QTD: qtdASeparar,
             ENDEREÇO: enderecoEscolhido,
-            LOTE: lote.lote,
+            LOTE: String(lote.lote || "N/D").trim(),
             VALIDADE: lote.validade,
             _chaveSaldo: chaveSaldo,
-            _lote: lote.lote,
+            _lote: String(lote.lote || "N/D").trim(),
             _validade: lote.validade,
             _enderecoPicking: endPickingMeta,
             _setor: setorMeta,
@@ -3420,7 +3421,7 @@
       if (isEmpty) tbody.innerHTML = '<tr><td colspan="11" class="p-6 text-center text-gray-500 italic">Nenhum produto adicionado à lista.</td></tr>';
       else etiquetasExportar.forEach((item, index) => {
         const negBadge = item._saldoNegativo < 0
-          ? `<span class="inline-block px-1.5 py-0.5 rounded text-[11px] font-bold ${item._percSaldoNegativo >= 80 ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">${item._saldoNegativo} (${Number(item._percSaldoNegativo || 0).toFixed(0)}%)</span>`
+          ? `<span class="inline-block px-1.5 py-0.5 rounded text-[11px] font-bold ${item._percSaldoNegativo > 70 ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">${item._saldoNegativo} (${Number(item._percSaldoNegativo || 0).toFixed(0)}%)</span>`
           : `<span class="text-xs text-gray-400">-</span>`;
 
         tbody.innerHTML += `<tr class="border-b hover:bg-gray-50 bg-white">
@@ -3750,7 +3751,7 @@
         DESCRIÇÃO: String(e.DESCRIÇÃO || e.descricao || "-"),
         QTD: Number(e.QTD || e.quantidade || 0),
         ENDEREÇO: String(e.ENDEREÇO || e.endereco || ""),
-        LOTE: String(e.LOTE || e.lote || "N/D"),
+        LOTE: String(e.LOTE || e.lote || "N/D").trim(),
         VALIDADE: String(e.VALIDADE || e.validade || "N/D")
       }));
 
@@ -3801,7 +3802,7 @@
             descricao: e.DESCRIÇÃO,
             quantidade: e.QTD,
             endereco: e.ENDEREÇO,
-            lote: String(e.LOTE || "N/D"),
+            lote: String(e.LOTE || "N/D").trim(),
             validade: String(e.VALIDADE || "N/D")
           }))
         });
@@ -3900,7 +3901,7 @@
                 DESCRIÇÃO: String(prod.descricao || "-"),
                 QTD: Number(prod.quantidade || 0),
                 ENDEREÇO: String(prod.endereco || ""),
-                LOTE: String(prod.lote || "N/D"),
+                LOTE: String(prod.lote || "N/D").trim(),
                 VALIDADE: String(prod.validade || "N/D")
               });
             });
