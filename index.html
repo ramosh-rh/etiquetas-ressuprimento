@@ -672,7 +672,8 @@
               <option value="Absorventes / Hig. Íntima">Absorventes / Hig. Íntima</option>
               <option value="Grandes Volumes">Grandes Volumes</option>
               <option value="Perfumaria">Perfumaria</option>
-              <option value="Volumosos / Latas (Mez.)">Volumosos / Latas (Mez.)</option>
+              <option value="Volumosos (Mez.)">Volumosos (Mez.)</option>
+              <option value="Latas (Mez.)">Latas (Mez.)</option>
               <option value="Dermocosméticos">Dermocosméticos</option>
               <option value="Medicamentos">Medicamentos</option>
               <option value="Controlados / Antibióticos">Controlados / Antibióticos</option>
@@ -753,7 +754,8 @@
             <div><span class="font-bold text-blue-900">Absorventes / Hig. Íntima:</span> V23</div>
             <div><span class="font-bold text-blue-900">Grandes Volumes:</span> V25</div>
             <div><span class="font-bold text-blue-900">Perfumaria:</span> V41</div>
-            <div><span class="font-bold text-blue-900">Volumosos / Latas (Mez.):</span> VY</div>
+            <div><span class="font-bold text-blue-900">Volumosos (Mez.):</span> VY (Módulo 01 e 02)</div>
+            <div><span class="font-bold text-blue-900">Latas (Mez.):</span> VY (Módulo 03)</div>
             <div><span class="font-bold text-blue-900">Dermocosméticos:</span> VW</div>
             <div><span class="font-bold text-blue-900">Medicamentos:</span> V43</div>
             <div><span class="font-bold text-blue-900">Controlados / Antibióticos:</span> VX</div>
@@ -774,7 +776,8 @@
               <option value="Absorventes / Hig. Íntima">Absorventes / Hig. Íntima</option>
               <option value="Grandes Volumes">Grandes Volumes</option>
               <option value="Perfumaria">Perfumaria</option>
-              <option value="Volumosos / Latas (Mez.)">Volumosos / Latas (Mez.)</option>
+              <option value="Volumosos (Mez.)">Volumosos (Mez.)</option>
+              <option value="Latas (Mez.)">Latas (Mez.)</option>
               <option value="Dermocosméticos">Dermocosméticos</option>
               <option value="Medicamentos">Medicamentos</option>
               <option value="Controlados / Antibióticos">Controlados / Antibióticos</option>
@@ -2848,7 +2851,7 @@
         headers = ['Romaneio', 'Produto', 'Descrição', 'Endereço Origem', 'Qtd Pendente'];
       } else if (type === 'negativo') {
         title.textContent = 'Alerta: Saldo Negativo no Picking';
-        subtitle.textContent = 'Regra de Etiquetas: geração automática permitida a partir de 80% (≥ 80%) de saldo negativo. Abaixo de 80%, o item permanece retido para conferência de transferência no picking. [versão 07/12 - regra corrigida]';
+        subtitle.textContent = 'Regra de Etiquetas: geração automática permitida a partir de 80% (≥ 80%) de saldo negativo. Abaixo de 80%, o item permanece retido para conferência de transferência no picking.';
         subtitle.classList.remove('hidden');
         wrapOrdemNeg.classList.remove('hidden');
         btnGerarNeg.classList.remove('hidden');
@@ -3955,6 +3958,11 @@
     let regrasCustomizadasPrefixo = {};
     try {
       regrasCustomizadasPrefixo = JSON.parse(localStorage.getItem(STORAGE_KEY_REGRAS_SETOR) || "{}");
+      Object.keys(regrasCustomizadasPrefixo).forEach(k => {
+        if (regrasCustomizadasPrefixo[k] === 'Volumosos / Latas (Mez.)') {
+          regrasCustomizadasPrefixo[k] = 'Volumosos (Mez.)';
+        }
+      });
     } catch (e) {
       regrasCustomizadasPrefixo = {};
     }
@@ -3980,7 +3988,8 @@
       { nome: 'Absorventes / Hig. Íntima', regra: 'Picking V23' },
       { nome: 'Grandes Volumes', regra: 'Picking V25' },
       { nome: 'Perfumaria', regra: 'Picking V41' },
-      { nome: 'Volumosos / Latas (Mez.)', regra: 'Picking VY' },
+      { nome: 'Volumosos (Mez.)', regra: 'Picking VY (Mód. 01/02)' },
+      { nome: 'Latas (Mez.)', regra: 'Picking VY (Mód. 03)' },
       { nome: 'Dermocosméticos', regra: 'Picking VW' },
       { nome: 'Medicamentos', regra: 'Picking V43' },
       { nome: 'Controlados / Antibióticos', regra: 'Picking VX' },
@@ -4046,7 +4055,12 @@
         return { setor: 'Perfumaria', prefixo, isPickingReserva: ehPickingRes, classificado: true, motivo: 'OK' };
       }
       if (prefixo.startsWith('VY')) {
-        return { setor: 'Volumosos / Latas (Mez.)', prefixo, isPickingReserva: ehPickingRes, classificado: true, motivo: 'OK' };
+        const partesVy = endPicking.split('-');
+        const moduloVy = (partesVy[1] || '').trim().padStart(2, '0');
+        if (moduloVy === '03') {
+          return { setor: 'Latas (Mez.)', prefixo, isPickingReserva: ehPickingRes, classificado: true, motivo: 'OK (Módulo 03)' };
+        }
+        return { setor: 'Volumosos (Mez.)', prefixo, isPickingReserva: ehPickingRes, classificado: true, motivo: 'OK (Módulo 01/02)' };
       }
       if (prefixo.startsWith('VW')) {
         return { setor: 'Dermocosméticos', prefixo, isPickingReserva: ehPickingRes, classificado: true, motivo: 'OK' };
