@@ -1368,7 +1368,7 @@
         // Enxuga apenas as colunas necessárias para os cálculos e etiquetas ficarem ultra-leves na nuvem
         const colsRes = ['PRODUTO', 'ENDERECO', 'ROMANEIO', 'DESCRICAO', 'QTDE PEDIDA', 'QTDE ATENDIDA', 'SALDO PENDENTE', 'QTDE N ATENDIDA', 'QTDE PEDIDA CX', 'MAPA', 'QTD'];
         const colsSaldo = ['PRODUTO', 'LOCALIZADOR', 'TIPO LOCALIZADOR', 'PICKING', 'SALDO', 'LOTE', 'VALIDADE', 'CODIGO LOCALIZADOR'];
-        const colsEst = ['PRODUTO', 'PICKING', 'SALDO'];
+        const colsEst = ['PRODUTO', 'PICKING', 'SALDO', 'MARCA'];
 
         const filtrarCols = (arr, cols) => (arr || []).map(row => {
           const obj = {};
@@ -1674,7 +1674,7 @@
       const baseEstAtual = Array.isArray(dataEstoqueAtual) ? dataEstoqueAtual : [];
 
       // 1. Alimenta o Mapa de Atendimento (Aba 1)
-      processarMapaAtendimento(dataRes, dataSaldo);
+      processarMapaAtendimento(dataRes, dataSaldo, baseEstAtual);
 
       // 2. Alimenta a Aba Atendimento (Consolidação de Setores & Percentuais com fallback Estoque Atual)
       processarAbaAtendimento(dataRes, dataSaldo, baseEstAtual);
@@ -2390,11 +2390,20 @@
       return false;
     }
 
-    function processarMapaAtendimento(normRes, normSaldo) {
+    function processarMapaAtendimento(normRes, normSaldo, normEstoqueAtual = []) {
       produtosSomenteOrigem = [];
       produtosOutrosEnds = [];
       produtosPickingRes = [];
       produtosSaldoNegativo = [];
+
+      const marcaPorProduto = new Map();
+      (Array.isArray(normEstoqueAtual) ? normEstoqueAtual : []).forEach(r => {
+        const prodNum = parseNum(r['PRODUTO']);
+        const marcaVal = String(r['MARCA'] || '').trim().toUpperCase();
+        if (prodNum && marcaVal && marcaVal !== 'N/D' && marcaVal !== '-') {
+          marcaPorProduto.set(prodNum, marcaVal);
+        }
+      });
 
       let totais = { mapas: new Set(), acessos: 0, volumes: 0, caixas: 0, pedido: 0, atendido: 0, pendente: 0 };
       let units = { origem: 0, outros: 0, picking_res: 0, negativo: 0 };
@@ -2459,10 +2468,13 @@
         let saldoNegativoLocais = saldosProd.filter(s => (s.tipo.includes("PICKING") || s.tipo.includes("SEPARACAO")) && s.saldo < 0)
                                             .map(s => ({ endereco: s.endereco, qtd: s.saldo }));
 
+        const marcaProd = marcaPorProduto.get(prod) || String(r['MARCA'] || '').trim().toUpperCase() || 'N/D';
+
         let baseItem = {
           romaneio,
           produto: prod,
           descricao: desc,
+          marca: marcaProd,
           origem,
           qtd: qtdPendente,
           qtdSolicitada: qtdPedida > 0 ? qtdPedida : qtdPendente,
@@ -2840,11 +2852,11 @@
       if (type === 'somente_origem') {
         title.textContent = 'Pendências: Somente no Endereço de Origem';
         data = produtosSomenteOrigem;
-        headers = ['Romaneio', 'Produto', 'Descrição', 'Endereço Origem', 'Qtd Pendente'];
+        headers = ['Romaneio', 'Produto', 'Descrição', 'Fabricante (Marca)', 'Endereço Origem', 'Qtd Pendente'];
       } else if (type === 'outros') {
         title.textContent = 'Pendências: Com Outros Endereços na Reserva';
         data = produtosOutrosEnds;
-        headers = ['Romaneio', 'Produto', 'Descrição', 'Endereço Origem', 'Qtd Pendente', 'Opções na Reserva'];
+        headers = ['Romaneio', 'Produto', 'Descrição', 'Fabricante (Marca)', 'Endereço Origem', 'Qtd Pendente', 'Opções na Reserva'];
       } else if (type === 'picking_reserva') {
         title.textContent = 'Pendências: Origem em Picking Reserva';
         data = produtosPickingRes;
@@ -2920,12 +2932,13 @@
             </td>
             <td class="px-3 py-2 border-t text-center">${acaoHtml}</td>
           `;
-        } else {
+        } else if (type === 'somente_origem' || type === 'outros') {
           tr.innerHTML = `
             <td class="px-4 py-2 border-t font-medium text-gray-700">${item.romaneio}</td>
             <td class="px-4 py-2 border-t font-bold text-gray-900">${item.produto}</td>
             <td class="px-4 py-2 border-t text-gray-600 text-xs">${item.descricao}</td>
-            <td class="px-4 py-2 border-t text-gray-700">${item.origem}</td>
+            <td class="px-4 py-2 border-t text-xs font-bold text-indigo-800">${item.marca || 'N/D'}</td>
+            <td class="px-4 py-2 border-t text-gray-700 font-mono text-xs">${item.origem}</td>
             <td class="px-4 py-2 border-t font-bold text-gray-800">${item.qtd}</td>
           `;
 
@@ -2957,12 +2970,26 @@
       let filename = `Exportacao_${currentModalType}.xlsx`;
 
       if (currentModalType === 'somente_origem') {
-        dataToExport = produtosSomenteOrigem.map(item => ({ "Romaneio": item.romaneio, "Produto": item.produto, "Descrição": item.descricao, "Endereço Origem": item.origem, "Qtd Pendente": item.qtd }));
+        dataToExport = produtosSomenteOrigem.map(item => ({
+          "Romaneio": item.romaneio,
+          "Produto": item.produto,
+          "Descrição": item.descricao,
+          "Fabricante (Marca)": item.marca || "N/D",
+          "Endereço Origem": item.origem,
+          "Qtd Pendente": item.qtd
+        }));
       } else if (currentModalType === 'picking_reserva') {
         dataToExport = produtosPickingRes.map(item => ({ "Romaneio": item.romaneio, "Produto": item.produto, "Descrição": item.descricao, "Endereço Origem": item.origem, "Qtd Pendente": item.qtd }));
       } else if (currentModalType === 'outros') {
         produtosOutrosEnds.forEach(item => {
-          let row = { "Romaneio": item.romaneio, "Produto": item.produto, "Descrição": item.descricao, "Endereço Origem": item.origem, "Qtd Pendente": item.qtd };
+          let row = {
+            "Romaneio": item.romaneio,
+            "Produto": item.produto,
+            "Descrição": item.descricao,
+            "Fabricante (Marca)": item.marca || "N/D",
+            "Endereço Origem": item.origem,
+            "Qtd Pendente": item.qtd
+          };
           item.altEnds.forEach((alt, index) => { row[`Endereço Alt ${index + 1}`] = alt.endereco; row[`Qtd Alt ${index + 1}`] = alt.qtd; });
           dataToExport.push(row);
         });
@@ -3004,10 +3031,10 @@
       let totalUnidades = 0;
 
       if (currentModalType === 'somente_origem') {
-        head = [['Romaneio', 'Produto', 'Descrição', 'Endereço Origem', 'Qtd Pendente']];
+        head = [['Romaneio', 'Produto', 'Descrição', 'Fabricante (Marca)', 'Endereço Origem', 'Qtd Pendente']];
         body = produtosSomenteOrigem.map(item => {
           totalUnidades += Number(item.qtd) || 0;
-          return [String(item.romaneio), String(item.produto), String(item.descricao), String(item.origem), String(item.qtd)];
+          return [String(item.romaneio), String(item.produto), String(item.descricao), String(item.marca || 'N/D'), String(item.origem), String(item.qtd)];
         });
       } else if (currentModalType === 'picking_reserva') {
         head = [['Romaneio', 'Produto', 'Descrição', 'Endereço Origem', 'Qtd Pendente']];
@@ -3016,11 +3043,11 @@
           return [String(item.romaneio), String(item.produto), String(item.descricao), String(item.origem), String(item.qtd)];
         });
       } else if (currentModalType === 'outros') {
-        head = [['Romaneio', 'Produto', 'Descrição', 'End. Origem', 'Qtd Pend.', 'Opções na Reserva']];
+        head = [['Romaneio', 'Produto', 'Descrição', 'Fabricante (Marca)', 'End. Origem', 'Qtd Pend.', 'Opções na Reserva']];
         body = produtosOutrosEnds.map(item => {
           totalUnidades += Number(item.qtd) || 0;
           const opcoesStr = item.altEnds.map(a => `${a.endereco} (${a.qtd} un)`).join(' | ');
-          return [String(item.romaneio), String(item.produto), String(item.descricao), String(item.origem), String(item.qtd), opcoesStr];
+          return [String(item.romaneio), String(item.produto), String(item.descricao), String(item.marca || 'N/D'), String(item.origem), String(item.qtd), opcoesStr];
         });
       } else if (currentModalType === 'negativo') {
         const listaOrdenada = obterDadosNegativosOrdenados();
@@ -3075,20 +3102,28 @@
         7: { cellWidth: 'auto' },
         8: { cellWidth: 18, halign: 'center', fontStyle: 'bold' },
         9: { cellWidth: 24, halign: 'center' }
-      } : (isLandscape ? {
-        0: { cellWidth: 22 },
-        1: { cellWidth: 20, fontStyle: 'bold' },
-        2: { cellWidth: 75 },
-        3: { cellWidth: 32 },
-        4: { cellWidth: 22, halign: 'right', fontStyle: 'bold' },
-        5: { cellWidth: 'auto' }
+      } : (currentModalType === 'outros' ? {
+        0: { cellWidth: 20 },
+        1: { cellWidth: 18, fontStyle: 'bold' },
+        2: { cellWidth: 62 },
+        3: { cellWidth: 34, fontStyle: 'bold' },
+        4: { cellWidth: 28 },
+        5: { cellWidth: 18, halign: 'right', fontStyle: 'bold' },
+        6: { cellWidth: 'auto' }
+      } : (currentModalType === 'somente_origem' ? {
+        0: { cellWidth: 20 },
+        1: { cellWidth: 18, fontStyle: 'bold' },
+        2: { cellWidth: 'auto' },
+        3: { cellWidth: 34, fontStyle: 'bold' },
+        4: { cellWidth: 28 },
+        5: { cellWidth: 20, halign: 'right', fontStyle: 'bold' }
       } : {
         0: { cellWidth: 24 },
         1: { cellWidth: 22, fontStyle: 'bold' },
         2: { cellWidth: 'auto' },
         3: { cellWidth: 34 },
         4: { cellWidth: 24, halign: 'right', fontStyle: 'bold' }
-      });
+      }));
 
       doc.autoTable({
         head: head,
