@@ -2914,8 +2914,9 @@
         let origemNoSaldo = saldosProd.find(s => s.endereco === origem);
         let tipoOrigem = origemNoSaldo ? origemNoSaldo.tipo : '';
         let isOrigemPickingRes = isPickingReserva(origem, tipoOrigem, desc);
+        let temPickingReservaProduto = isOrigemPickingRes || saldosProd.some(s => isPickingReserva(s.endereco, s.tipo, desc));
 
-        let outrosEnds = saldosProd.filter(s => 
+        let outrosEnds = temPickingReservaProduto ? [] : saldosProd.filter(s => 
           s.tipo === "CAIXA FECHADA ( RESERVA )" && 
           s.endereco !== origem && 
           s.saldo > 0 &&
