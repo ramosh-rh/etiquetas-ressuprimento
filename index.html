@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WMS Integrado - Mapa de Atendimento & Etiquetas</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <!-- Bibliotecas para Geração de PDF e Códigos de Barras (Zebra) -->
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
@@ -20,6 +23,46 @@
     ::-webkit-scrollbar-track { background: #f1f1f1; }
     ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+
+    /* Estilos exclusivos da aba Planejamento & Evolução */
+    #view-planejamento .bg-navy { background-color: #0F294A; }
+    #view-planejamento .text-navy { color: #0F294A; }
+    #view-planejamento .bg-royal { background-color: #1D4ED8; }
+    #view-planejamento .text-royal { color: #1D4ED8; }
+    #view-planejamento .border-royal { border-color: #1D4ED8; }
+    #view-planejamento .bg-crimson { background-color: #DC2626; }
+    #view-planejamento .text-crimson { color: #DC2626; }
+    #view-planejamento .border-crimson { border-color: #DC2626; }
+    #view-planejamento input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #CBD5E1;
+      border-radius: 999px;
+      outline: none;
+    }
+    #view-planejamento input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #1D4ED8;
+      cursor: pointer;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 1px 4px rgba(15, 41, 74, 0.35);
+      transition: transform 0.15s ease;
+    }
+    #view-planejamento input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    #view-planejamento input[type="range"].accent-crimson::-webkit-slider-thumb {
+      background: #DC2626;
+    }
+    #view-planejamento input[type="range"].accent-navy::-webkit-slider-thumb {
+      background: #0F294A;
+    }
 
     /* Estilos exclusivos da aba Monitoramento Compra */
     #view-compra {
@@ -161,6 +204,9 @@
         </button>
         <button id="tab-btn-compra" onclick="switchTab('compra')" class="px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-amber-300 hover:text-white">
           <i class="fas fa-shopping-cart"></i> Monitoramento Compra
+        </button>
+        <button id="tab-btn-planejamento" onclick="switchTab('planejamento')" class="px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-emerald-300 hover:text-white">
+          <i class="fas fa-chart-line"></i> Planejamento & Evolução
         </button>
       </nav>
       </div>
@@ -1223,6 +1269,405 @@
     </div>
   </main>
 
+
+  <!-- ===================================================================== -->
+  <!-- ABA 5: PLANEJAMENTO & EVOLUÇÃO DO MAPA DE RESSUPRIMENTO               -->
+  <!-- ===================================================================== -->
+  <main id="view-planejamento" class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 space-y-8 hidden">
+
+    <!-- Barra Institucional do Painel de Planejamento & Evolução -->
+    <div class="bg-navy text-white rounded-2xl shadow-lg px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-royal flex items-center justify-center shadow-inner shrink-0">
+          <i class="fas fa-chart-bar text-white text-lg"></i>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-lg sm:text-xl font-extrabold tracking-tight">RESSUPRIMENTO LOGÍSTICO — PAINEL DO MAPA</h2>
+            <span id="badgeDataMovimento" class="text-xs font-bold bg-royal text-white px-2.5 py-0.5 rounded-full">
+              Movimento: 14/12/2026
+            </span>
+          </div>
+          <p id="subtituloArquivo" class="text-xs text-slate-300 mt-0.5">
+            Base carregada: Dados consolidados (325.621 unid. | 3.795 acessos | 12.326 caixas)
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <button id="btnCopiarWhatsapp" type="button" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl shadow transition">
+          <i class="fab fa-whatsapp text-base"></i>
+          <span>Copiar Resumo WhatsApp</span>
+        </button>
+
+        <button id="btnResetarPadrao" type="button" title="Restaurar parâmetros e dados padrão" class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-2.5 rounded-xl border border-slate-700 transition">
+          <i class="fas fa-undo"></i>
+          <span>Resetar</span>
+        </button>
+      </div>
+    </div>
+
+
+
+    <!-- Seção de Parâmetros Editáveis em Tempo Real -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
+        <div>
+          <h2 class="text-base font-extrabold text-navy flex items-center gap-2">
+            <svg class="w-5 h-5 text-royal" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+            Parâmetros da Operação (Ajuste em Tempo Real)
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">Altere os valores abaixo para simular o dimensionamento de equipe e o fechamento do turno.</p>
+        </div>
+        <div class="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg">
+          Capacidade por Operador: <span id="lblCapOperador" class="font-extrabold text-navy">175 acessos/turno</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Horas do Turno -->
+        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80">
+          <div class="flex items-center justify-between mb-2">
+            <label for="numHoras" class="text-xs font-bold uppercase tracking-wider text-slate-600">Horas do Turno</label>
+            <div class="flex items-center gap-1">
+              <input id="numHoras" type="number" min="1" max="24" step="0.5" value="7" class="w-16 text-right font-extrabold text-sm text-navy bg-white border border-slate-300 rounded-lg px-2 py-1 focus:ring-2 focus:ring-royal outline-none" />
+              <span class="text-xs font-bold text-slate-500">h</span>
+            </div>
+          </div>
+          <input id="rngHoras" type="range" min="1" max="12" step="0.5" value="7" class="w-full accent-navy" />
+          <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+            <span>1h</span>
+            <span>6h</span>
+            <span>12h</span>
+          </div>
+        </div>
+
+        <!-- Ritmo Padrão por Operador -->
+        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80">
+          <div class="flex items-center justify-between mb-2">
+            <label for="numRitmo" class="text-xs font-bold uppercase tracking-wider text-slate-600">Ritmo Padrão / Operador</label>
+            <div class="flex items-center gap-1">
+              <input id="numRitmo" type="number" min="5" max="100" step="1" value="25" class="w-16 text-right font-extrabold text-sm text-navy bg-white border border-slate-300 rounded-lg px-2 py-1 focus:ring-2 focus:ring-royal outline-none" />
+              <span class="text-xs font-bold text-slate-500">ac/h</span>
+            </div>
+          </div>
+          <input id="rngRitmo" type="range" min="10" max="60" step="1" value="25" class="w-full accent-navy" />
+          <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+            <span>10 ac/h</span>
+            <span>35 ac/h</span>
+            <span>60 ac/h</span>
+          </div>
+        </div>
+
+        <!-- Margem de Erro / Perda Operacional -->
+        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80">
+          <div class="flex items-center justify-between mb-2">
+            <label for="numMargem" class="text-xs font-bold uppercase tracking-wider text-slate-600">Margem de Erro / Perda</label>
+            <div class="flex items-center gap-1">
+              <input id="numMargem" type="number" min="0" max="25" step="0.5" value="4" class="w-16 text-right font-extrabold text-sm text-navy bg-white border border-slate-300 rounded-lg px-2 py-1 focus:ring-2 focus:ring-royal outline-none" />
+              <span class="text-xs font-bold text-slate-500">%</span>
+            </div>
+          </div>
+          <input id="rngMargem" type="range" min="0" max="15" step="0.5" value="4" class="w-full accent-navy" />
+          <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+            <span>0%</span>
+            <span>7.5%</span>
+            <span>15%</span>
+          </div>
+        </div>
+
+        <!-- Quadro Atual Baixo (Picking) -->
+        <div class="bg-blue-50/70 rounded-xl p-4 border border-blue-200">
+          <div class="flex items-center justify-between mb-2">
+            <label for="numHcBaixo" class="text-xs font-bold uppercase tracking-wider text-royal">Quadro Atual Baixo (Picking)</label>
+            <div class="flex items-center gap-1">
+              <input id="numHcBaixo" type="number" min="1" max="50" step="1" value="9" class="w-16 text-right font-extrabold text-sm text-royal bg-white border border-blue-300 rounded-lg px-2 py-1 focus:ring-2 focus:ring-royal outline-none" />
+              <span class="text-xs font-bold text-blue-600">op.</span>
+            </div>
+          </div>
+          <input id="rngHcBaixo" type="range" min="1" max="30" step="1" value="9" class="w-full" />
+          <div class="flex justify-between text-[11px] text-blue-500 mt-1">
+            <span>1 op.</span>
+            <span>Níveis 01 a 03</span>
+            <span>30 op.</span>
+          </div>
+        </div>
+
+        <!-- Quadro Atual Alto (Selecionadoras) -->
+        <div class="bg-red-50/70 rounded-xl p-4 border border-red-200">
+          <div class="flex items-center justify-between mb-2">
+            <label for="numHcAlto" class="text-xs font-bold uppercase tracking-wider text-crimson">Quadro Atual Alto (Selecionadoras)</label>
+            <div class="flex items-center gap-1">
+              <input id="numHcAlto" type="number" min="1" max="50" step="1" value="8" class="w-16 text-right font-extrabold text-sm text-crimson bg-white border border-red-300 rounded-lg px-2 py-1 focus:ring-2 focus:ring-crimson outline-none" />
+              <span class="text-xs font-bold text-red-600">op.</span>
+            </div>
+          </div>
+          <input id="rngHcAlto" type="range" min="1" max="30" step="1" value="8" class="w-full accent-crimson" />
+          <div class="flex justify-between text-[11px] text-red-500 mt-1">
+            <span>1 op.</span>
+            <span>Níveis 04+</span>
+            <span>30 op.</span>
+          </div>
+        </div>
+
+        <!-- Empilhadeiras de Apoio -->
+        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80">
+          <div class="flex items-center justify-between mb-2">
+            <label for="numEmpilhadeiras" class="text-xs font-bold uppercase tracking-wider text-slate-600">Empilhadeiras (Apoio)</label>
+            <div class="flex items-center gap-1">
+              <input id="numEmpilhadeiras" type="number" min="0" max="20" step="1" value="2" class="w-16 text-right font-extrabold text-sm text-slate-800 bg-white border border-slate-300 rounded-lg px-2 py-1 focus:ring-2 focus:ring-navy outline-none" />
+              <span class="text-xs font-bold text-slate-500">máq.</span>
+            </div>
+          </div>
+          <input id="rngEmpilhadeiras" type="range" min="0" max="10" step="1" value="2" class="w-full accent-navy" />
+          <p class="text-[11px] text-slate-500 mt-1.5 leading-tight">
+            Abastecimento reserva → picking (não soma na produção de compra).
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- PAINEL 1: PLANEJAMENTO DE OPERAÇÃO — META 100% DO MAPA                -->
+    <!-- ===================================================================== -->
+    <div class="space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Painel 1 de 2 — Dimensionamento para 100% do Mapa</span>
+        <button onclick="exportarPainelPNG('panel1Export', 'planejamento_meta_100_mapa.png')" type="button" class="inline-flex items-center gap-2 bg-navy hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Baixar PNG para WhatsApp</span>
+        </button>
+      </div>
+
+      <!-- Área Exportável do Painel 1 -->
+      <section id="panel1Export" class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+        <!-- Cabeçalho Azul Marinho (Sem frase motivacional no topo) -->
+        <div class="bg-navy text-white px-6 py-5">
+          <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">
+            PLANEJAMENTO DE OPERAÇÃO — META 100% DO MAPA
+          </h2>
+          <p id="p1Subtitulo" class="text-xs sm:text-sm text-slate-200 mt-1 font-medium">
+            Turno: 7 Horas Cheias | Ritmo Padrão: 25 Acessos/Hora | Volume Total: 3.795 Acessos (12.326 Caixas)
+          </p>
+        </div>
+
+        <div class="p-6 space-y-6 bg-white">
+          <!-- Grid de 2 Gráficos -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Gráfico 1A -->
+            <div class="bg-slate-50/60 rounded-xl p-4 border border-slate-200/80 flex flex-col">
+              <h3 class="text-sm sm:text-base font-extrabold text-navy mb-3">
+                1. Efetivo Necessário (Atual vs. Meta 100%)
+              </h3>
+              <div class="relative w-full h-72">
+                <canvas id="chartEfetivo"></canvas>
+              </div>
+            </div>
+
+            <!-- Gráfico 1B -->
+            <div class="bg-slate-50/60 rounded-xl p-4 border border-slate-200/80 flex flex-col">
+              <h3 id="p1TituloGrafico2" class="text-sm sm:text-base font-extrabold text-navy mb-3">
+                2. Meta Individual por Operador (25 ac/h)
+              </h3>
+              <div class="relative w-full h-72">
+                <canvas id="chartMetaIndividual"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3 Cards Inferiores -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Card Nível Baixo -->
+            <div class="rounded-xl border-2 border-royal overflow-hidden bg-white flex flex-col">
+              <div class="bg-royal text-white text-center text-xs font-extrabold uppercase tracking-wider py-2 px-3">
+                NÍVEL BAIXO (PICKING)
+              </div>
+              <div class="p-4 text-center flex-1 flex flex-col justify-center">
+                <div id="p1CardBaixoOperadores" class="text-2xl sm:text-3xl font-extrabold text-royal">
+                  13 Operadores
+                </div>
+                <p id="p1CardBaixoDetalhes1" class="text-xs font-semibold text-slate-600 mt-2">
+                  2.248 acessos | 7.349 caixas
+                </p>
+                <p id="p1CardBaixoDetalhes2" class="text-xs font-medium text-slate-500 mt-0.5">
+                  Meta: 81,7 cx/h (175 ac/turno)
+                </p>
+              </div>
+            </div>
+
+            <!-- Card Nível Alto -->
+            <div class="rounded-xl border-2 border-crimson overflow-hidden bg-white flex flex-col">
+              <div class="bg-crimson text-white text-center text-xs font-extrabold uppercase tracking-wider py-2 px-3">
+                NÍVEL ALTO (SELECIONADORA)
+              </div>
+              <div class="p-4 text-center flex-1 flex flex-col justify-center">
+                <div id="p1CardAltoOperadores" class="text-2xl sm:text-3xl font-extrabold text-crimson">
+                  9 Operadores
+                </div>
+                <p id="p1CardAltoDetalhes1" class="text-xs font-semibold text-slate-600 mt-2">
+                  1.547 acessos | 4.977 caixas
+                </p>
+                <p id="p1CardAltoDetalhes2" class="text-xs font-medium text-slate-500 mt-0.5">
+                  Meta: 80,4 cx/h (175 ac/turno)
+                </p>
+              </div>
+            </div>
+
+            <!-- Card Empilhadeiras -->
+            <div class="rounded-xl border-2 border-slate-600 overflow-hidden bg-white flex flex-col">
+              <div class="bg-slate-700 text-white text-center text-xs font-extrabold uppercase tracking-wider py-2 px-3">
+                EMPILHADEIRAS (APOIO)
+              </div>
+              <div class="p-4 text-center flex-1 flex flex-col justify-center">
+                <div id="p1CardEmpilhadeiras" class="text-2xl sm:text-3xl font-extrabold text-slate-800">
+                  2 Máquinas
+                </div>
+                <p class="text-xs font-semibold text-slate-600 mt-2">
+                  Abastecimento reserva → picking
+                </p>
+                <p class="text-xs font-medium text-slate-500 mt-0.5">
+                  Não soma na produção de compra
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- PAINEL 2: EVOLUÇÃO DO MAPA & PROJEÇÃO DE FECHAMENTO (RITMO ATUAL)     -->
+    <!-- ===================================================================== -->
+    <div class="space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Painel 2 de 2 — Evolução & Fechamento no Ritmo Atual</span>
+        <button onclick="exportarPainelPNG('panel2Export', 'evolucao_projecao_fechamento_mapa.png')" type="button" class="inline-flex items-center gap-2 bg-navy hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>Baixar PNG para WhatsApp</span>
+        </button>
+      </div>
+
+      <!-- Área Exportável do Painel 2 -->
+      <section id="panel2Export" class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+        <!-- Cabeçalho Azul Marinho -->
+        <div class="bg-navy text-white px-6 py-5">
+          <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">
+            EVOLUÇÃO DO MAPA & PROJEÇÃO DE FECHAMENTO (RITMO ATUAL)
+          </h2>
+          <p id="p2Subtitulo" class="text-xs sm:text-sm text-slate-200 mt-1 font-medium">
+            Quadro Atual: 17 Operadores (9 Baixo + 8 Alto) a 25 ac/h | Ritmo Atual: ~1.379 cx/h | Margem de Erro: 4%
+          </p>
+        </div>
+
+        <div class="p-6 space-y-6 bg-white">
+          <!-- Grid de 2 Gráficos -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Gráfico 2A: Curva de Evolução -->
+            <div class="bg-slate-50/60 rounded-xl p-4 border border-slate-200/80 flex flex-col">
+              <div class="flex items-center justify-between mb-2">
+                <h3 id="p2TituloGrafico1" class="text-sm sm:text-base font-extrabold text-navy">
+                  1. Curva de Evolução ao Longo das 7 Horas
+                </h3>
+              </div>
+              <div class="relative w-full h-72">
+                <canvas id="chartEvolucao"></canvas>
+              </div>
+            </div>
+
+            <!-- Gráfico 2B: Onde Vai Fechar Cada Setor -->
+            <div class="bg-slate-50/60 rounded-xl p-4 border border-slate-200/80 flex flex-col">
+              <h3 id="p2TituloGrafico2" class="text-sm sm:text-base font-extrabold text-navy mb-2">
+                2. Onde Vai Fechar Cada Setor (7h)
+              </h3>
+              <div class="relative w-full h-72">
+                <canvas id="chartSetores"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3 Cards Inferiores -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Card Situação Atual -->
+            <div class="rounded-xl border-2 border-royal overflow-hidden bg-white flex flex-col">
+              <div class="bg-royal text-white text-center text-xs font-extrabold uppercase tracking-wider py-2 px-3">
+                SITUAÇÃO ATUAL DO MAPA
+              </div>
+              <div class="p-4 text-center flex-1 flex flex-col justify-center">
+                <div id="p2CardAtualPct" class="text-2xl sm:text-3xl font-extrabold text-royal">
+                  18,4% Atendido
+                </div>
+                <p id="p2CardAtualFeitas" class="text-xs font-semibold text-slate-600 mt-2">
+                  2.272 caixas feitas
+                </p>
+                <p id="p2CardAtualPendentes" class="text-xs font-medium text-slate-500 mt-0.5">
+                  10.054 caixas pendentes
+                </p>
+              </div>
+            </div>
+
+            <!-- Card Fechamento no Ritmo Atual -->
+            <div class="rounded-xl border-2 border-crimson overflow-hidden bg-white flex flex-col">
+              <div class="bg-crimson text-white text-center text-xs font-extrabold uppercase tracking-wider py-2 px-3">
+                FECHAMENTO NO RITMO ATUAL
+              </div>
+              <div class="p-4 text-center flex-1 flex flex-col justify-center">
+                <div id="p2CardFechamentoPct" class="text-2xl sm:text-3xl font-extrabold text-crimson">
+                  74,4% (~242.732 un.)
+                </div>
+                <p id="p2CardFechamentoBaixo" class="text-xs font-semibold text-slate-600 mt-2">
+                  Baixo: 66,6% (~127.498 un.)
+                </p>
+                <p id="p2CardFechamentoAlto" class="text-xs font-medium text-slate-500 mt-0.5">
+                  Alto: 86,0% (~115.234 un.)
+                </p>
+              </div>
+            </div>
+
+            <!-- Card Déficit se Não Reforçar -->
+            <div class="rounded-xl border-2 border-amber-600 overflow-hidden bg-white flex flex-col">
+              <div class="bg-amber-600 text-white text-center text-xs font-extrabold uppercase tracking-wider py-2 px-3">
+                DÉFICIT SE NÃO REFORÇAR
+              </div>
+              <div class="p-4 text-center flex-1 flex flex-col justify-center">
+                <div id="p2CardDeficitCaixas" class="text-2xl sm:text-3xl font-extrabold text-amber-600">
+                  -82.889 Unidades
+                </div>
+                <p id="p2CardDeficitAcessos" class="text-xs font-semibold text-slate-600 mt-2">
+                  Faltam ~967 acessos no mapa
+                </p>
+                <p id="p2CardDeficitReforco" class="text-xs font-medium text-slate-500 mt-0.5">
+                  Necessário +4 Baixo e +1 Alto
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Pré-visualização do Resumo para WhatsApp -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
+        <div>
+          <h3 class="text-sm font-extrabold text-navy">Texto Formatado para o Grupo do WhatsApp</h3>
+          <p class="text-xs text-slate-500">Atualizado automaticamente conforme a planilha e os parâmetros acima.</p>
+        </div>
+        <button onclick="copiarResumoWhatsapp()" type="button" class="self-start sm:self-auto inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">
+          <span>Copiar Texto</span>
+        </button>
+      </div>
+      <textarea id="whatsappPreview" rows="9" readonly class="w-full text-xs sm:text-sm font-mono bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-slate-800 focus:outline-none"></textarea>
+    </section>
+
+  
+  </main>
+
   <!-- Modal Config Códigos BAIXO (Monitoramento Compra) -->
   <div id="mcCfgOverlay" class="fixed inset-0 bg-black/75 hidden z-50"></div>
   <div id="mcConfigPanel" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 hidden z-50 w-full max-w-md p-6 rounded-xl shadow-2xl" style="background: #162a25; border: 1px solid #f5b942; color: #eef3ef;">
@@ -1366,7 +1811,7 @@
           : (dataEstAtual || []);
 
         // Enxuga apenas as colunas necessárias para os cálculos e etiquetas ficarem ultra-leves na nuvem
-        const colsRes = ['PRODUTO', 'ENDERECO', 'ROMANEIO', 'DESCRICAO', 'QTDE PEDIDA', 'QTDE ATENDIDA', 'SALDO PENDENTE', 'QTDE N ATENDIDA', 'QTDE PEDIDA CX', 'MAPA', 'QTD'];
+        const colsRes = ['PRODUTO', 'ENDERECO', 'ROMANEIO', 'DESCRICAO', 'QTDE PEDIDA', 'QTDE ATENDIDA', 'SALDO PENDENTE', 'QTDE N ATENDIDA', 'QTDE PEDIDA CX', 'QTDE ATENDIDA CX', 'MOVIMENTO', 'MAPA', 'QTD'];
         const colsSaldo = ['PRODUTO', 'LOCALIZADOR', 'TIPO LOCALIZADOR', 'PICKING', 'SALDO', 'LOTE', 'VALIDADE', 'CODIGO LOCALIZADOR'];
         const colsEst = ['PRODUTO', 'PICKING', 'SALDO', 'MARCA'];
 
@@ -1506,10 +1951,11 @@
     // CONTROLE DE ABAS
     // -------------------------------------------------------------------------
     window.switchTab = (tabName) => {
-      const tabs = ['mapa', 'atendimento', 'etiquetas', 'compra'];
+      const tabs = ['mapa', 'atendimento', 'etiquetas', 'compra', 'planejamento'];
       const activeClass = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 bg-blue-600 text-white shadow";
       const inactiveClass = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-blue-200 hover:text-white";
       const compraInactiveClass = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-amber-300 hover:text-white";
+      const planInactiveClass = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-emerald-300 hover:text-white";
 
       tabs.forEach(t => {
         const viewEl = document.getElementById(`view-${t}`);
@@ -1517,17 +1963,25 @@
         if (viewEl && btnEl) {
           if (t === tabName) {
             viewEl.classList.remove('hidden');
-            btnEl.className = t === 'compra'
-              ? "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 bg-amber-500 text-slate-950 shadow"
-              : activeClass;
+            if (t === 'compra') {
+              btnEl.className = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 bg-amber-500 text-slate-950 shadow";
+            } else if (t === 'planejamento') {
+              btnEl.className = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 bg-emerald-600 text-white shadow";
+            } else {
+              btnEl.className = activeClass;
+            }
           } else {
             viewEl.classList.add('hidden');
-            btnEl.className = t === 'compra' ? compraInactiveClass : inactiveClass;
+            if (t === 'compra') btnEl.className = compraInactiveClass;
+            else if (t === 'planejamento') btnEl.className = planInactiveClass;
+            else btnEl.className = inactiveClass;
           }
         }
       });
       if (tabName === 'compra') {
         mcUpdateDashboard();
+      } else if (tabName === 'planejamento') {
+        planAtualizarDashboard();
       }
     };
 
@@ -1681,6 +2135,9 @@
 
       // 3. Alimenta o Controle de Lotes para Etiquetas (Aba 2)
       prepararEstoqueEtiquetas(dataSaldo);
+
+      // 4. Alimenta a Aba Planejamento & Evolução (Aba 5)
+      processarPlanejamentoMapa(dataRes, metaRes ? metaRes.nome : 'Planilha de Ressuprimento');
 
       document.getElementById('badge-ressup').textContent = `${dataRes.length} linhas`;
       document.getElementById('badge-ressup').className = "text-[10px] font-semibold px-2 py-0.5 rounded bg-green-100 text-green-700 shrink-0";
@@ -4928,6 +5385,657 @@
       window.XLSX.writeFile(wb, "Relatorio_Atendimento_e_Picking_Reserva.xlsx");
       showGlobalAlert("Relatório consolidado (Bloco 1 e Bloco 2) exportado com sucesso!", "sucesso");
     });
+
+    // =========================================================================
+    // MÓDULO 5: PLANEJAMENTO & EVOLUÇÃO DO MAPA DE RESSUPRIMENTO
+    // =========================================================================
+    const PLAN_DEFAULT_DATA = {
+      dataMovimento: '14/12/2026',
+      nomeArquivo: 'Dados consolidados (14/12/2026)',
+      total: { unidades: 325621, acessos: 3795, caixas: 12326, caixasAtendidas: 2272, unidadesAtendidas: 59840 },
+      baixo: { unidades: 191478, acessos: 2248, caixas: 7349, caixasAtendidas: 1198, unidadesAtendidas: 31200 },
+      alto:  { unidades: 134143, acessos: 1547, caixas: 4977, caixasAtendidas: 1074, unidadesAtendidas: 28640 }
+    };
+
+    let planMapData = JSON.parse(JSON.stringify(PLAN_DEFAULT_DATA));
+
+    const planParams = {
+      horasTurno: 7,
+      ritmo: 25,
+      hcBaixo: 9,
+      hcAlto: 8,
+      empilhadeiras: 2,
+      margemErro: 4
+    };
+
+    let planChartEfetivo = null;
+    let planChartMetaIndividual = null;
+    let planChartEvolucao = null;
+    let planChartSetores = null;
+
+    function planFmtInt(n) {
+      return Math.round(n || 0).toLocaleString('pt-BR');
+    }
+
+    function planFmtDec(n, digits = 1) {
+      return (Number(n) || 0).toLocaleString('pt-BR', {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits
+      });
+    }
+
+    function planFormatarDataExcel(val) {
+      if (!val) return '';
+      if (val instanceof Date && !isNaN(val)) {
+        const d = String(val.getUTCDate()).padStart(2, '0');
+        const m = String(val.getUTCMonth() + 1).padStart(2, '0');
+        const y = val.getUTCFullYear();
+        return `${d}/${m}/${y}`;
+      }
+      if (typeof val === 'number' && val > 20000) {
+        const date = new Date(Math.round((val - 25569) * 86400 * 1000));
+        const d = String(date.getUTCDate()).padStart(2, '0');
+        const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+        const y = date.getUTCFullYear();
+        return `${d}/${m}/${y}`;
+      }
+      const str = String(val).trim();
+      const match = str.match(/(\d{1,2}\/\d{1,2}\/\d{2,4})/);
+      return match ? match[1] : str;
+    }
+
+    function planIdentificarNivelEndereco(endereco) {
+      const str = String(endereco || '').trim();
+      if (!str) return 'baixo';
+      const partes = str.split('-');
+      const ultimoBloco = partes[partes.length - 1].trim();
+      const doisDigitos = parseInt(ultimoBloco.substring(0, 2), 10);
+      if (!isNaN(doisDigitos)) {
+        return doisDigitos >= 4 ? 'alto' : 'baixo';
+      }
+      return 'baixo';
+    }
+
+    function processarPlanejamentoMapa(normRes, fileName = 'Planilha de Ressuprimento') {
+      if (!Array.isArray(normRes) || normRes.length === 0) return;
+
+      const novoDados = {
+        dataMovimento: '',
+        nomeArquivo: fileName,
+        total: { unidades: 0, acessos: 0, caixas: 0, caixasAtendidas: 0, unidadesAtendidas: 0 },
+        baixo: { unidades: 0, acessos: 0, caixas: 0, caixasAtendidas: 0, unidadesAtendidas: 0 },
+        alto:  { unidades: 0, acessos: 0, caixas: 0, caixasAtendidas: 0, unidadesAtendidas: 0 }
+      };
+
+      let linhasValidas = 0;
+
+      for (const row of normRes) {
+        const mapaVal = String(row['MAPA'] || '').trim();
+        const enderecoVal = String(row['ENDERECO'] || row['ENDERECOS'] || '').trim();
+
+        if (!mapaVal && !enderecoVal) continue;
+        if (mapaVal.toLowerCase().includes('total') || enderecoVal.toLowerCase().includes('total')) continue;
+
+        linhasValidas++;
+
+        if (!novoDados.dataMovimento && row['MOVIMENTO']) {
+          novoDados.dataMovimento = planFormatarDataExcel(row['MOVIMENTO']);
+        }
+
+        const qtdePedida = parseNum(row['QTDE PEDIDA'] !== undefined ? row['QTDE PEDIDA'] : (row['QTD PEDIDA'] !== undefined ? row['QTD PEDIDA'] : row['UNIDADES']));
+        const qtdePedidaCx = parseNum(row['QTDE PEDIDA CX'] !== undefined ? row['QTDE PEDIDA CX'] : (row['QTD PEDIDA CX'] !== undefined ? row['QTD PEDIDA CX'] : (row['CAIXAS'] !== undefined ? row['CAIXAS'] : row['VOLS'])));
+        const qtdeAtendida = parseNum(row['QTDE ATENDIDA'] !== undefined ? row['QTDE ATENDIDA'] : row['QTD ATENDIDA']);
+        const qtdeAtendidaCx = parseNum(row['QTDE ATENDIDA CX'] !== undefined ? row['QTDE ATENDIDA CX'] : row['QTD ATENDIDA CX']);
+
+        const nivel = planIdentificarNivelEndereco(enderecoVal);
+
+        novoDados.total.acessos += 1;
+        novoDados.total.unidades += qtdePedida;
+        novoDados.total.caixas += qtdePedidaCx;
+        novoDados.total.unidadesAtendidas += qtdeAtendida;
+        novoDados.total.caixasAtendidas += qtdeAtendidaCx;
+
+        novoDados[nivel].acessos += 1;
+        novoDados[nivel].unidades += qtdePedida;
+        novoDados[nivel].caixas += qtdePedidaCx;
+        novoDados[nivel].unidadesAtendidas += qtdeAtendida;
+        novoDados[nivel].caixasAtendidas += qtdeAtendidaCx;
+      }
+
+      if (linhasValidas === 0) return;
+
+      if (!novoDados.dataMovimento) {
+        novoDados.dataMovimento = new Date().toLocaleDateString('pt-BR');
+      }
+
+      planMapData = novoDados;
+      planAtualizarDashboard();
+    }
+
+    function planCalcularMetricas() {
+      const capPorOperador = planParams.ritmo * planParams.horasTurno;
+      const fatorEficiencia = Math.max(0, 1 - planParams.margemErro / 100);
+
+      const metaOpBaixo = capPorOperador > 0 ? Math.ceil(planMapData.baixo.acessos / capPorOperador) : 0;
+      const metaOpAlto = capPorOperador > 0 ? Math.ceil(planMapData.alto.acessos / capPorOperador) : 0;
+      const metaOpTotal = metaOpBaixo + metaOpAlto;
+
+      const atualOpTotal = planParams.hcBaixo + planParams.hcAlto;
+
+      const diffBaixo = metaOpBaixo - planParams.hcBaixo;
+      const diffAlto = metaOpAlto - planParams.hcAlto;
+      const diffTotal = metaOpTotal - atualOpTotal;
+
+      const propCxBaixo = planMapData.baixo.acessos > 0 ? planMapData.baixo.caixas / planMapData.baixo.acessos : 0;
+      const propCxAlto = planMapData.alto.acessos > 0 ? planMapData.alto.caixas / planMapData.alto.acessos : 0;
+
+      const metaCxhBaixo = planParams.ritmo * propCxBaixo;
+      const metaCxTurnoBaixo = capPorOperador * propCxBaixo;
+
+      const metaCxhAlto = planParams.ritmo * propCxAlto;
+      const metaCxTurnoAlto = capPorOperador * propCxAlto;
+
+      const cxhEquipeBaixo = planParams.hcBaixo * metaCxhBaixo * fatorEficiencia;
+      const cxhEquipeAlto = planParams.hcAlto * metaCxhAlto * fatorEficiencia;
+      const cxhEquipeTotal = cxhEquipeBaixo + cxhEquipeAlto;
+
+      const projCxBaixo = Math.min(planMapData.baixo.caixas, cxhEquipeBaixo * planParams.horasTurno);
+      const projCxAlto = Math.min(planMapData.alto.caixas, cxhEquipeAlto * planParams.horasTurno);
+      const projCxTotal = projCxBaixo + projCxAlto;
+
+      const pctProjBaixo = planMapData.baixo.caixas > 0 ? (projCxBaixo / planMapData.baixo.caixas) * 100 : 0;
+      const pctProjAlto = planMapData.alto.caixas > 0 ? (projCxAlto / planMapData.alto.caixas) * 100 : 0;
+      const pctProjTotal = planMapData.total.caixas > 0 ? (projCxTotal / planMapData.total.caixas) * 100 : 0;
+
+      const projUnBaixo = Math.min(planMapData.baixo.unidades, planMapData.baixo.unidades * (pctProjBaixo / 100));
+      const projUnAlto = Math.min(planMapData.alto.unidades, planMapData.alto.unidades * (pctProjAlto / 100));
+      const projUnTotal = projUnBaixo + projUnAlto;
+
+      const pctAtualTotal = planMapData.total.unidades > 0 ? (planMapData.total.unidadesAtendidas / planMapData.total.unidades) * 100 : 0;
+      const unidadesPendentes = Math.max(0, planMapData.total.unidades - planMapData.total.unidadesAtendidas);
+      const caixasPendentes = Math.max(0, planMapData.total.caixas - planMapData.total.caixasAtendidas);
+
+      const deficitCaixas = Math.max(0, planMapData.total.caixas - projCxTotal);
+      const deficitUnidades = Math.max(0, planMapData.total.unidades - projUnTotal);
+      const propCxGeral = planMapData.total.acessos > 0 ? planMapData.total.caixas / planMapData.total.acessos : 3.25;
+      const deficitAcessos = propCxGeral > 0 ? Math.round(deficitCaixas / propCxGeral) : 0;
+
+      return {
+        capPorOperador, metaOpBaixo, metaOpAlto, metaOpTotal, atualOpTotal,
+        diffBaixo, diffAlto, diffTotal, propCxBaixo, propCxAlto,
+        metaCxhBaixo, metaCxTurnoBaixo, metaCxhAlto, metaCxTurnoAlto,
+        cxhEquipeTotal, projCxBaixo, projCxAlto, projCxTotal,
+        projUnBaixo, projUnAlto, projUnTotal,
+        pctProjBaixo, pctProjAlto, pctProjTotal, pctAtualTotal,
+        unidadesPendentes, caixasPendentes, deficitCaixas, deficitUnidades, deficitAcessos
+      };
+    }
+
+    function planAtualizarDashboard() {
+      const m = planCalcularMetricas();
+
+      document.getElementById('badgeDataMovimento').textContent = `Movimento: ${planMapData.dataMovimento}`;
+      document.getElementById('subtituloArquivo').textContent =
+        `Base: ${planMapData.nomeArquivo} (${planFmtInt(planMapData.total.unidades)} unid. | ${planFmtInt(planMapData.total.acessos)} acessos | ${planFmtInt(planMapData.total.caixas)} caixas)`;
+      document.getElementById('lblCapOperador').textContent = `${planFmtInt(m.capPorOperador)} acessos/turno`;
+
+      // Painel 1
+      document.getElementById('p1Subtitulo').textContent =
+        `Turno: ${planFmtDec(planParams.horasTurno, planParams.horasTurno % 1 === 0 ? 0 : 1)} Horas Cheias | Ritmo Padrão: ${planParams.ritmo} Acessos/Hora | Volume Total: ${planFmtInt(planMapData.total.acessos)} Acessos (${planFmtInt(planMapData.total.caixas)} Caixas)`;
+      document.getElementById('p1TituloGrafico2').textContent =
+        `2. Meta Individual por Operador (${planParams.ritmo} ac/h)`;
+
+      document.getElementById('p1CardBaixoOperadores').textContent = `${m.metaOpBaixo} Operadores`;
+      document.getElementById('p1CardBaixoDetalhes1').textContent =
+        `${planFmtInt(planMapData.baixo.acessos)} acessos | ${planFmtInt(planMapData.baixo.caixas)} caixas`;
+      document.getElementById('p1CardBaixoDetalhes2').textContent =
+        `Meta: ${planFmtDec(m.metaCxhBaixo, 1)} cx/h (${planFmtInt(m.capPorOperador)} ac/turno)`;
+
+      document.getElementById('p1CardAltoOperadores').textContent = `${m.metaOpAlto} Operadores`;
+      document.getElementById('p1CardAltoDetalhes1').textContent =
+        `${planFmtInt(planMapData.alto.acessos)} acessos | ${planFmtInt(planMapData.alto.caixas)} caixas`;
+      document.getElementById('p1CardAltoDetalhes2').textContent =
+        `Meta: ${planFmtDec(m.metaCxhAlto, 1)} cx/h (${planFmtInt(m.capPorOperador)} ac/turno)`;
+
+      document.getElementById('p1CardEmpilhadeiras').textContent =
+        `${planParams.empilhadeiras} ${planParams.empilhadeiras === 1 ? 'Máquina' : 'Máquinas'}`;
+
+      // Painel 2
+      document.getElementById('p2Subtitulo').textContent =
+        `Quadro Atual: ${m.atualOpTotal} Operadores (${planParams.hcBaixo} Baixo + ${planParams.hcAlto} Alto) a ${planParams.ritmo} ac/h | Ritmo Atual: ~${planFmtInt(m.cxhEquipeTotal)} cx/h | Margem de Erro: ${planParams.margemErro}%`;
+
+      document.getElementById('p2TituloGrafico1').textContent =
+        `1. Curva de Evolução ao Longo das ${planFmtDec(planParams.horasTurno, planParams.horasTurno % 1 === 0 ? 0 : 1)} Horas`;
+      document.getElementById('p2TituloGrafico2').textContent =
+        `2. Onde Vai Fechar Cada Setor (${planFmtDec(planParams.horasTurno, planParams.horasTurno % 1 === 0 ? 0 : 1)}h)`;
+
+      document.getElementById('p2CardAtualPct').textContent = `${planFmtDec(m.pctAtualTotal, 1)}% Atendido`;
+      document.getElementById('p2CardAtualFeitas').textContent = `${planFmtInt(planMapData.total.unidadesAtendidas)} unidades atendidas`;
+      document.getElementById('p2CardAtualPendentes').textContent = `${planFmtInt(m.unidadesPendentes)} unidades pendentes`;
+
+      document.getElementById('p2CardFechamentoPct').textContent =
+        `${planFmtDec(m.pctProjTotal, 1)}% (~${planFmtInt(m.projUnTotal)} un.)`;
+      document.getElementById('p2CardFechamentoBaixo').textContent =
+        `Baixo: ${planFmtDec(m.pctProjBaixo, 1)}% (~${planFmtInt(m.projUnBaixo)} un.)`;
+      document.getElementById('p2CardFechamentoAlto').textContent =
+        `Alto: ${planFmtDec(m.pctProjAlto, 1)}% (~${planFmtInt(m.projUnAlto)} un.)`;
+
+      document.getElementById('p2CardDeficitCaixas').textContent =
+        m.deficitUnidades > 0 ? `-${planFmtInt(m.deficitUnidades)} Unidades` : '0 Unidades (100% Coberto)';
+      document.getElementById('p2CardDeficitAcessos').textContent =
+        m.deficitCaixas > 0 ? `Faltam ~${planFmtInt(m.deficitAcessos)} acessos no mapa` : 'Meta de atendimento atingida';
+
+      const txtReforcoBaixo = m.diffBaixo > 0 ? `+${m.diffBaixo} Baixo` : 'Baixo OK';
+      const txtReforcoAlto = m.diffAlto > 0 ? `+${m.diffAlto} Alto` : 'Alto OK';
+      document.getElementById('p2CardDeficitReforco').textContent =
+        (m.diffBaixo > 0 || m.diffAlto > 0)
+          ? `Necessário ${txtReforcoBaixo} e ${txtReforcoAlto}`
+          : 'Quadro atual suficiente para 100%';
+
+      planRenderCharts(m);
+      planAtualizarTextoWhatsapp(m);
+    }
+
+    function planAtualizarTextoWhatsapp(m) {
+      const sinalBaixo = m.diffBaixo > 0 ? ` (+${m.diffBaixo})` : '';
+      const sinalAlto = m.diffAlto > 0 ? ` (+${m.diffAlto})` : '';
+      const sinalTotal = m.diffTotal > 0 ? ` (+${m.diffTotal})` : '';
+
+      const texto = [
+        `📊 *PLANEJAMENTO & EVOLUÇÃO DO MAPA — ${planMapData.dataMovimento}*`,
+        ``,
+        `📦 *Volume Total:* ${planFmtInt(planMapData.total.unidades)} unid. | ${planFmtInt(planMapData.total.acessos)} acessos | ${planFmtInt(planMapData.total.caixas)} vols.`,
+        `✅ *Atendido Agora:* ${planFmtInt(planMapData.total.unidadesAtendidas)} unid. (${planFmtDec(m.pctAtualTotal, 1)}%) | Pendente: ${planFmtInt(m.unidadesPendentes)} unid.`,
+        ``,
+        `🎯 *Meta para 100% do Mapa (${planFmtDec(planParams.horasTurno, planParams.horasTurno % 1 === 0 ? 0 : 1)}h a ${planParams.ritmo} ac/h):*`,
+        `• *Nível Baixo (Picking):* ${m.metaOpBaixo} operadores${sinalBaixo} — Meta: ${planFmtDec(m.metaCxhBaixo, 1)} cx/h`,
+        `• *Nível Alto (Selecionadoras):* ${m.metaOpAlto} operadores${sinalAlto} — Meta: ${planFmtDec(m.metaCxhAlto, 1)} cx/h`,
+        `• *Total Produção:* ${m.metaOpTotal} operadores${sinalTotal} (+ ${planParams.empilhadeiras} empilhadeiras de apoio)`,
+        ``,
+        `📉 *Projeção no Quadro Atual (${m.atualOpTotal} op.):* ${planFmtDec(m.pctProjTotal, 1)}% (~${planFmtInt(m.projUnTotal)} unid.) | Déficit: -${planFmtInt(m.deficitUnidades)} unid.`
+      ].join('\n');
+
+      document.getElementById('whatsappPreview').value = texto;
+    }
+
+    function planRenderCharts(m) {
+      const dlPlugin = window.ChartDataLabels ? [window.ChartDataLabels] : [];
+
+      // Gráfico 1A: Efetivo Necessário
+      const ctx1A = document.getElementById('chartEfetivo').getContext('2d');
+      const maxBar1A = Math.max(m.metaOpTotal, m.atualOpTotal, 10) + 5;
+
+      if (planChartEfetivo) planChartEfetivo.destroy();
+      planChartEfetivo = new Chart(ctx1A, {
+        type: 'bar',
+        plugins: dlPlugin,
+        data: {
+          labels: [['NÍVEL BAIXO', '(Picking)'], ['NÍVEL ALTO', '(Selecionadoras)'], ['TOTAL', 'PRODUÇÃO']],
+          datasets: [
+            {
+              label: `Quadro Atual (${m.atualOpTotal})`,
+              data: [planParams.hcBaixo, planParams.hcAlto, m.atualOpTotal],
+              backgroundColor: '#94A3B8',
+              borderRadius: 6,
+              barPercentage: 0.78,
+              categoryPercentage: 0.65,
+              datalabels: {
+                anchor: 'end', align: 'top', color: '#475569',
+                font: { weight: 'bold', size: 12 },
+                formatter: (val) => val
+              }
+            },
+            {
+              label: `Meta 100% Mapa (${m.metaOpTotal})`,
+              data: [m.metaOpBaixo, m.metaOpAlto, m.metaOpTotal],
+              backgroundColor: '#1D4ED8',
+              borderRadius: 6,
+              barPercentage: 0.78,
+              categoryPercentage: 0.65,
+              datalabels: {
+                anchor: 'end', align: 'top', color: '#DC2626',
+                font: { weight: 'extrabold', size: 12 },
+                formatter: (val, ctx) => {
+                  const diffs = [m.diffBaixo, m.diffAlto, m.diffTotal];
+                  const d = diffs[ctx.dataIndex];
+                  if (d > 0) return `${val} (+${d})`;
+                  if (d < 0) return `${val} (${d})`;
+                  return `${val} (OK)`;
+                }
+              }
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 250 },
+          plugins: {
+            legend: { position: 'top', align: 'start', labels: { boxWidth: 14, font: { size: 12, weight: '600' }, color: '#1E293B' } },
+            tooltip: { enabled: true }
+          },
+          scales: {
+            y: { beginAtZero: true, suggestedMax: maxBar1A, grid: { color: '#E2E8F0', borderDash: [3, 3] }, ticks: { font: { size: 11, weight: '600' }, color: '#475569' } },
+            x: { grid: { display: false }, ticks: { font: { size: 11, weight: '700' }, color: '#1E293B' } }
+          }
+        }
+      });
+
+      // Gráfico 1B: Meta Individual por Operador
+      const ctx1B = document.getElementById('chartMetaIndividual').getContext('2d');
+      const maxBar1B = Math.ceil(Math.max(m.metaCxhBaixo, m.metaCxhAlto, 80) * 1.42);
+
+      if (planChartMetaIndividual) planChartMetaIndividual.destroy();
+      planChartMetaIndividual = new Chart(ctx1B, {
+        type: 'bar',
+        plugins: dlPlugin,
+        data: {
+          labels: [
+            ['NÍVEL BAIXO', `(${planFmtDec(m.propCxBaixo, 2)} cx/acesso)`],
+            ['NÍVEL ALTO', `(${planFmtDec(m.propCxAlto, 2)} cx/acesso)`]
+          ],
+          datasets: [{
+            label: 'Caixas por Hora (cx/h)',
+            data: [Number(m.metaCxhBaixo.toFixed(1)), Number(m.metaCxhAlto.toFixed(1))],
+            backgroundColor: ['#0F294A', '#DC2626'],
+            borderRadius: 6,
+            barThickness: 54,
+            datalabels: {
+              anchor: 'end', align: 'right', offset: 6, color: '#0F172A',
+              font: { weight: 'bold', size: 11.5 },
+              formatter: (val, ctx) => {
+                const turnoCx = ctx.dataIndex === 0 ? m.metaCxTurnoBaixo : m.metaCxTurnoAlto;
+                return `${planFmtDec(val, 1)} cx/h\n(${planFmtInt(turnoCx)} cx/turno)`;
+              }
+            }
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 250 },
+          plugins: { legend: { display: false }, tooltip: { enabled: true } },
+          scales: {
+            x: {
+              beginAtZero: true, suggestedMax: maxBar1B,
+              title: { display: true, text: 'Caixas por Hora (cx/h)', font: { size: 11, weight: '600' }, color: '#475569' },
+              grid: { color: '#E2E8F0', borderDash: [3, 3] },
+              ticks: { font: { size: 11, weight: '600' }, color: '#475569' }
+            },
+            y: { grid: { display: false }, ticks: { font: { size: 11, weight: '700' }, color: '#1E293B' } }
+          }
+        }
+      });
+
+      // Gráfico 2A: Curva de Evolução ao Longo do Turno
+      const ctx2A = document.getElementById('chartEvolucao').getContext('2d');
+      const totalHorasInt = Math.max(1, Math.ceil(planParams.horasTurno));
+      const labelsHoras = [];
+      const serieIdeal = [];
+      const serieAtual = [];
+
+      const ritmoAtualPctHora = planParams.horasTurno > 0 ? m.pctProjTotal / planParams.horasTurno : 0;
+      const horaAtualEquiv = ritmoAtualPctHora > 0
+        ? Math.min(planParams.horasTurno, m.pctAtualTotal / ritmoAtualPctHora)
+        : 0;
+
+      for (let h = 0; h <= totalHorasInt; h++) {
+        labelsHoras.push(`${h}h`);
+        const frac = Math.min(1, h / planParams.horasTurno);
+        serieIdeal.push(Number((100 * frac).toFixed(1)));
+        serieAtual.push(Number((m.pctProjTotal * frac).toFixed(1)));
+      }
+
+      const pontoAgora = [{ x: Number(horaAtualEquiv.toFixed(2)), y: Number(m.pctAtualTotal.toFixed(1)) }];
+
+      if (planChartEvolucao) planChartEvolucao.destroy();
+      planChartEvolucao = new Chart(ctx2A, {
+        type: 'line',
+        plugins: dlPlugin,
+        data: {
+          labels: labelsHoras,
+          datasets: [
+            {
+              label: `Ritmo Ideal Meta (100% — ${m.metaOpTotal} op.)`,
+              data: serieIdeal,
+              borderColor: '#16A34A', backgroundColor: '#16A34A',
+              borderWidth: 2.8, borderDash: [7, 5], pointRadius: 0, tension: 0,
+              datalabels: { display: false }
+            },
+            {
+              label: `Projeção Ritmo Atual (${planFmtDec(m.pctProjTotal, 1)}% — ${m.atualOpTotal} op.)`,
+              data: serieAtual,
+              borderColor: '#DC2626', backgroundColor: '#DC2626',
+              borderWidth: 3, pointRadius: 4.5, pointBackgroundColor: '#DC2626', tension: 0,
+              datalabels: {
+                display: (ctx) => ctx.dataIndex === serieAtual.length - 1,
+                align: 'top', anchor: 'end', offset: 6,
+                backgroundColor: '#FEF2F2', borderColor: '#DC2626', borderWidth: 1, borderRadius: 6,
+                padding: { top: 4, bottom: 4, left: 6, right: 6 },
+                color: '#DC2626', font: { weight: 'bold', size: 10.5 },
+                formatter: () =>
+                  `FECHAMENTO: ${planFmtDec(m.pctProjTotal, 1)}%\n(~${planFmtInt(m.projUnTotal)} un. | Faltam ${planFmtInt(m.deficitUnidades)})`
+              }
+            },
+            {
+              type: 'scatter',
+              label: `Agora (${planFmtDec(m.pctAtualTotal, 1)}%)`,
+              data: pontoAgora,
+              backgroundColor: '#1D4ED8', borderColor: '#FFFFFF', borderWidth: 2, pointRadius: 7,
+              datalabels: {
+                display: true, align: 'bottom', anchor: 'start', offset: 8,
+                backgroundColor: '#EFF6FF', borderColor: '#1D4ED8', borderWidth: 1, borderRadius: 6,
+                padding: { top: 4, bottom: 4, left: 6, right: 6 },
+                color: '#1D4ED8', font: { weight: 'bold', size: 10.5 },
+                formatter: () =>
+                  `AGORA: ${planFmtDec(m.pctAtualTotal, 1)}%\n(${planFmtInt(planMapData.total.unidadesAtendidas)} un. atendidas)`
+              }
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 250 },
+          plugins: {
+            legend: {
+              position: 'top', align: 'start',
+              labels: { boxWidth: 14, font: { size: 11, weight: '600' }, color: '#1E293B', filter: (item) => !item.text.startsWith('Agora') }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true, max: 112,
+              title: { display: true, text: '% de Atendimento do Mapa', font: { size: 11, weight: '600' }, color: '#475569' },
+              grid: { color: '#E2E8F0', borderDash: [3, 3] },
+              ticks: { stepSize: 20, callback: (v) => (v <= 100 ? v : ''), font: { size: 11, weight: '600' }, color: '#475569' }
+            },
+            x: {
+              type: 'linear', min: 0, max: totalHorasInt,
+              title: { display: true, text: 'Horas Trabalhadas no Turno', font: { size: 11, weight: '600' }, color: '#475569' },
+              grid: { color: '#E2E8F0', borderDash: [3, 3] },
+              ticks: { stepSize: 1, callback: (v) => `${v}h`, font: { size: 11, weight: '600' }, color: '#475569' }
+            }
+          }
+        }
+      });
+
+      // Gráfico 2B: Onde Vai Fechar Cada Setor
+      const ctx2B = document.getElementById('chartSetores').getContext('2d');
+      const projValores = [
+        Number(m.pctProjBaixo.toFixed(1)),
+        Number(m.pctProjAlto.toFixed(1)),
+        Number(m.pctProjTotal.toFixed(1))
+      ];
+      const rupturaValores = projValores.map((v) => Number(Math.max(0, 100 - v).toFixed(1)));
+
+      if (planChartSetores) planChartSetores.destroy();
+      planChartSetores = new Chart(ctx2B, {
+        type: 'bar',
+        plugins: dlPlugin,
+        data: {
+          labels: [
+            ['NÍVEL BAIXO', `(${planParams.hcBaixo} op.)`],
+            ['NÍVEL ALTO', `(${planParams.hcAlto} op.)`],
+            ['GERAL MAPA', `(${m.atualOpTotal} op.)`]
+          ],
+          datasets: [
+            {
+              label: 'Fechamento Projetado (%)',
+              data: projValores,
+              backgroundColor: ['#D97706', '#1D4ED8', '#DC2626'],
+              borderRadius: { bottomLeft: 6, bottomRight: 6 },
+              barPercentage: 0.58,
+              datalabels: {
+                anchor: 'center', align: 'center', color: '#FFFFFF',
+                font: { weight: 'extrabold', size: 12.5 },
+                formatter: (val) => `${planFmtDec(val, 1)}%`
+              }
+            },
+            {
+              label: 'Ruptura / Pendente (%)',
+              data: rupturaValores,
+              backgroundColor: '#E2E8F0',
+              borderRadius: { topLeft: 6, topRight: 6 },
+              barPercentage: 0.58,
+              datalabels: {
+                anchor: 'center', align: 'center', color: '#475569',
+                font: { weight: 'bold', size: 11 },
+                formatter: (val) => (val > 4 ? `-${planFmtDec(val, 1)}%` : '')
+              }
+            },
+            {
+              type: 'line',
+              label: 'Meta Operação (99%)',
+              data: [99, 99, 99],
+              borderColor: '#16A34A', borderWidth: 2.5, borderDash: [6, 4], pointRadius: 0,
+              datalabels: { display: false }
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 250 },
+          plugins: {
+            legend: { position: 'top', align: 'end', labels: { boxWidth: 14, font: { size: 11, weight: '600' }, color: '#1E293B' } }
+          },
+          scales: {
+            x: { stacked: true, grid: { display: false }, ticks: { font: { size: 11, weight: '700' }, color: '#1E293B' } },
+            y: {
+              stacked: true, beginAtZero: true, max: 112,
+              grid: { color: '#E2E8F0', borderDash: [3, 3] },
+              ticks: { stepSize: 20, callback: (v) => (v <= 100 ? v : ''), font: { size: 11, weight: '600' }, color: '#475569' }
+            }
+          }
+        }
+      });
+    }
+
+    function planBindControl(numId, rngId, paramKey, minVal, maxVal) {
+      const numEl = document.getElementById(numId);
+      const rngEl = document.getElementById(rngId);
+      if (!numEl || !rngEl) return;
+
+      numEl.addEventListener('input', () => {
+        let val = parseFloat(numEl.value);
+        if (isNaN(val)) return;
+        val = Math.max(minVal, Math.min(maxVal, val));
+        planParams[paramKey] = val;
+        rngEl.value = val;
+        planAtualizarDashboard();
+      });
+
+      rngEl.addEventListener('input', () => {
+        const val = parseFloat(rngEl.value);
+        planParams[paramKey] = val;
+        numEl.value = val;
+        planAtualizarDashboard();
+      });
+    }
+
+    planBindControl('numHoras', 'rngHoras', 'horasTurno', 1, 24);
+    planBindControl('numRitmo', 'rngRitmo', 'ritmo', 5, 100);
+    planBindControl('numMargem', 'rngMargem', 'margemErro', 0, 25);
+    planBindControl('numHcBaixo', 'rngHcBaixo', 'hcBaixo', 1, 50);
+    planBindControl('numHcAlto', 'rngHcAlto', 'hcAlto', 1, 50);
+    planBindControl('numEmpilhadeiras', 'rngEmpilhadeiras', 'empilhadeiras', 0, 20);
+
+    window.exportarPainelPNG = async (elementId, fileName) => {
+      const element = document.getElementById(elementId);
+      if (!element) return;
+
+      showGlobalAlert('Gerando imagem PNG em alta resolução...', 'info');
+      try {
+        const canvas = await window.html2canvas(element, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#FFFFFF',
+          logging: false
+        });
+        const link = document.createElement('a');
+        link.download = fileName;
+        link.href = canvas.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showGlobalAlert(`Imagem "${fileName}" baixada com sucesso!`, 'sucesso');
+      } catch (err) {
+        console.error(err);
+        showGlobalAlert('Não foi possível gerar a imagem PNG.', 'erro');
+      }
+    };
+
+    window.copiarResumoWhatsapp = () => {
+      const textarea = document.getElementById('whatsappPreview');
+      if (!textarea) return;
+      textarea.select();
+      textarea.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showGlobalAlert('Resumo formatado copiado para o WhatsApp!', 'sucesso');
+      } catch (err) {
+        showGlobalAlert('Não foi possível copiar o texto automaticamente.', 'erro');
+      }
+      window.getSelection().removeAllRanges();
+    };
+
+    document.getElementById('btnCopiarWhatsapp').addEventListener('click', window.copiarResumoWhatsapp);
+
+    document.getElementById('btnResetarPadrao').addEventListener('click', () => {
+      planParams.horasTurno = 7;
+      planParams.ritmo = 25;
+      planParams.hcBaixo = 9;
+      planParams.hcAlto = 8;
+      planParams.empilhadeiras = 2;
+      planParams.margemErro = 4;
+
+      document.getElementById('numHoras').value = 7;
+      document.getElementById('rngHoras').value = 7;
+      document.getElementById('numRitmo').value = 25;
+      document.getElementById('rngRitmo').value = 25;
+      document.getElementById('numHcBaixo').value = 9;
+      document.getElementById('rngHcBaixo').value = 9;
+      document.getElementById('numHcAlto').value = 8;
+      document.getElementById('rngHcAlto').value = 8;
+      document.getElementById('numEmpilhadeiras').value = 2;
+      document.getElementById('rngEmpilhadeiras').value = 2;
+      document.getElementById('numMargem').value = 4;
+      document.getElementById('rngMargem').value = 4;
+
+      if (Array.isArray(ressuprimentoGlobal) && ressuprimentoGlobal.length > 0) {
+        processarPlanejamentoMapa(ressuprimentoGlobal, document.getElementById('saved-info-ressup')?.textContent || 'Base Ativa');
+      } else {
+        planMapData = JSON.parse(JSON.stringify(PLAN_DEFAULT_DATA));
+        planAtualizarDashboard();
+      }
+      showGlobalAlert('Parâmetros restaurados para o padrão.', 'info');
+    });
+
+    // Inicializa os gráficos e valores padrão do Planejamento
+    planAtualizarDashboard();
+
   </script>
 </body>
 </html>
