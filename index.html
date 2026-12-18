@@ -1096,7 +1096,7 @@
           <i class="fas fa-shopping-cart text-amber-400"></i> Monitoramento Compra
         </h2>
         <div style="font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--mc-text-dim); margin-top:4px;">
-          REGRAS DE HORÁRIO (Alto: 50% às 19h36 e 50% às 20h36 | Baixo: 20h36 - Intervalo 23h)
+          REGRAS DE HORÁRIO (Alto: 50% às 19h12 e 50% às 20h12 | Baixo: 20h12 - Intervalo 23h)
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2.5">
@@ -1140,7 +1140,7 @@
             <div>
               <h3 class="mc-zone-title text-white">BAIXO</h3>
               <div class="mc-zone-sub" id="mcBaixoEnderecos">011, 012, 021, 022, 031, 032</div>
-              <div class="mc-zone-sub">Jornada: 20:36 às 05:00 (Pausa: 23h-00h)</div>
+              <div class="mc-zone-sub">Jornada: 20:12 às 05:00 (Pausa: 23h-00h)</div>
             </div>
             <div class="mc-status-badge" id="mcBaixoStatus">--</div>
           </div>
@@ -1194,7 +1194,7 @@
             <div>
               <h3 class="mc-zone-title text-white">ALTO</h3>
               <div class="mc-zone-sub">Demais Endereços & Exceções</div>
-              <div class="mc-zone-sub">Jornada: 50% às 19:36 e 50% às 20:36 (Pausa: 23h-00h)</div>
+              <div class="mc-zone-sub">Jornada: 50% às 19:12 e 50% às 20:12 (Pausa: 23h-00h)</div>
             </div>
             <div class="mc-status-badge" id="mcAltoStatus">--</div>
           </div>
@@ -2364,11 +2364,11 @@
     // =========================================================================
     const MC_SHIFTS = {
       baixo: [
-        { start: 20 * 60 + 36, end: 29 * 60 + 0, breakStart: 23 * 60, breakEnd: 24 * 60 }
+        { start: 20 * 60 + 12, end: 29 * 60 + 0, breakStart: 23 * 60, breakEnd: 24 * 60 }
       ],
       alto: [
-        { start: 19 * 60 + 36, end: 28 * 60 + 0, breakStart: 23 * 60, breakEnd: 24 * 60 },
-        { start: 20 * 60 + 36, end: 29 * 60 + 0, breakStart: 23 * 60, breakEnd: 24 * 60 }
+        { start: 19 * 60 + 12, end: 28 * 60 + 0, breakStart: 23 * 60, breakEnd: 24 * 60 },
+        { start: 20 * 60 + 12, end: 29 * 60 + 0, breakStart: 23 * 60, breakEnd: 24 * 60 }
       ]
     };
 
@@ -3410,14 +3410,6 @@
             ).join('');
             tr.appendChild(tdExtra);
           }
-        } else if (type === 'picking_reserva') {
-          tr.innerHTML = `
-            <td class="px-4 py-2 border-t font-medium text-gray-700">${item.romaneio}</td>
-            <td class="px-4 py-2 border-t font-bold text-gray-900">${item.produto}</td>
-            <td class="px-4 py-2 border-t text-gray-600 text-xs">${item.descricao}</td>
-            <td class="px-4 py-2 border-t text-gray-700 font-mono text-xs">${item.origem}</td>
-            <td class="px-4 py-2 border-t font-bold text-gray-800">${item.qtd}</td>
-          `;
         }
         tbody.appendChild(tr);
       });
@@ -5414,7 +5406,8 @@
       hcBaixo: 9,
       hcAlto: 8,
       empilhadeiras: 2,
-      margemErro: 4
+      margemErro: 4,
+      horasTrabalhadas: 0
     };
 
     let planChartEfetivo = null;
@@ -5548,17 +5541,34 @@
       const cxhEquipeAlto = planParams.hcAlto * metaCxhAlto * fatorEficiencia;
       const cxhEquipeTotal = cxhEquipeBaixo + cxhEquipeAlto;
 
-      const projCxBaixo = Math.min(planMapData.baixo.caixas, cxhEquipeBaixo * planParams.horasTurno);
-      const projCxAlto = Math.min(planMapData.alto.caixas, cxhEquipeAlto * planParams.horasTurno);
-      const projCxTotal = projCxBaixo + projCxAlto;
+      // Cálculo unificado em UNIDADES + Ritmo Real Dinâmico
+      const horasTrab = Number(planParams.horasTrabalhadas) || 0;
+      const horasRestantes = Math.max(0, planParams.horasTurno - horasTrab);
 
-      const pctProjBaixo = planMapData.baixo.caixas > 0 ? (projCxBaixo / planMapData.baixo.caixas) * 100 : 0;
-      const pctProjAlto = planMapData.alto.caixas > 0 ? (projCxAlto / planMapData.alto.caixas) * 100 : 0;
-      const pctProjTotal = planMapData.total.caixas > 0 ? (projCxTotal / planMapData.total.caixas) * 100 : 0;
+      const propUnBaixo = planMapData.baixo.acessos > 0 ? planMapData.baixo.unidades / planMapData.baixo.acessos : 0;
+      const propUnAlto = planMapData.alto.acessos > 0 ? planMapData.alto.unidades / planMapData.alto.acessos : 0;
 
-      const projUnBaixo = Math.min(planMapData.baixo.unidades, planMapData.baixo.unidades * (pctProjBaixo / 100));
-      const projUnAlto = Math.min(planMapData.alto.unidades, planMapData.alto.unidades * (pctProjAlto / 100));
+      let projUnBaixo, projUnAlto;
+      if (horasTrab > 0 && planMapData.total.unidadesAtendidas > 0) {
+        const ritmoRealBaixoUnH = (planMapData.baixo.unidadesAtendidas / horasTrab) * fatorEficiencia;
+        const ritmoRealAltoUnH = (planMapData.alto.unidadesAtendidas / horasTrab) * fatorEficiencia;
+        projUnBaixo = Math.min(planMapData.baixo.unidades, planMapData.baixo.unidadesAtendidas + ritmoRealBaixoUnH * horasRestantes);
+        projUnAlto = Math.min(planMapData.alto.unidades, planMapData.alto.unidadesAtendidas + ritmoRealAltoUnH * horasRestantes);
+      } else {
+        const unEquipeBaixoH = planParams.hcBaixo * planParams.ritmo * propUnBaixo * fatorEficiencia;
+        const unEquipeAltoH = planParams.hcAlto * planParams.ritmo * propUnAlto * fatorEficiencia;
+        projUnBaixo = Math.min(planMapData.baixo.unidades, unEquipeBaixoH * planParams.horasTurno);
+        projUnAlto = Math.min(planMapData.alto.unidades, unEquipeAltoH * planParams.horasTurno);
+      }
       const projUnTotal = projUnBaixo + projUnAlto;
+
+      const pctProjBaixo = planMapData.baixo.unidades > 0 ? (projUnBaixo / planMapData.baixo.unidades) * 100 : 0;
+      const pctProjAlto = planMapData.alto.unidades > 0 ? (projUnAlto / planMapData.alto.unidades) * 100 : 0;
+      const pctProjTotal = planMapData.total.unidades > 0 ? (projUnTotal / planMapData.total.unidades) * 100 : 0;
+
+      const projCxBaixo = Math.min(planMapData.baixo.caixas, planMapData.baixo.caixas * (pctProjBaixo / 100));
+      const projCxAlto = Math.min(planMapData.alto.caixas, planMapData.alto.caixas * (pctProjAlto / 100));
+      const projCxTotal = projCxBaixo + projCxAlto;
 
       const pctAtualTotal = planMapData.total.unidades > 0 ? (planMapData.total.unidadesAtendidas / planMapData.total.unidades) * 100 : 0;
       const unidadesPendentes = Math.max(0, planMapData.total.unidades - planMapData.total.unidadesAtendidas);
@@ -6032,6 +6042,7 @@
       document.getElementById('rngEmpilhadeiras').value = 2;
       document.getElementById('numMargem').value = 4;
       document.getElementById('rngMargem').value = 4;
+      planParams.horasTrabalhadas = 0;
 
       if (Array.isArray(ressuprimentoGlobal) && ressuprimentoGlobal.length > 0) {
         processarPlanejamentoMapa(ressuprimentoGlobal, document.getElementById('saved-info-ressup')?.textContent || 'Base Ativa');
