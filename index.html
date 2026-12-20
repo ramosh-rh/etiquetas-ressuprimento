@@ -757,6 +757,7 @@
               <th class="p-3 border-b">Romaneio</th>
               <th class="p-3 border-b">Produto</th>
               <th class="p-3 border-b">Descrição</th>
+              <th class="p-3 border-b">Marca</th>
               <th class="p-3 border-b">End. Origem</th>
               <th class="p-3 border-b">Picking Separação</th>
               <th class="p-3 border-b text-center">Base Picking</th>
@@ -3390,12 +3391,12 @@
             </td>
             <td class="px-3 py-2 border-t text-center">${acaoHtml}</td>
           `;
-        } else if (type === 'somente_origem' || type === 'outros') {
+        } else if (type === 'somente_origem' || type === 'outros' || type === 'picking_reserva') {
           tr.innerHTML = `
             <td class="px-4 py-2 border-t font-medium text-gray-700">${item.romaneio}</td>
             <td class="px-4 py-2 border-t font-bold text-gray-900">${item.produto}</td>
             <td class="px-4 py-2 border-t text-gray-600 text-xs">${item.descricao}</td>
-            <td class="px-4 py-2 border-t text-xs font-bold text-indigo-800">${item.marca || 'N/D'}</td>
+            ${type !== 'picking_reserva' ? `<td class="px-4 py-2 border-t text-xs font-bold text-indigo-800">${item.marca || 'N/D'}</td>` : ''}
             <td class="px-4 py-2 border-t text-gray-700 font-mono text-xs">${item.origem}</td>
             <td class="px-4 py-2 border-t font-bold text-gray-800">${item.qtd}</td>
           `;
@@ -4593,11 +4594,17 @@
       ultimaBaseSaldo = normSaldo;
       ultimaBaseEstoqueAtual = Array.isArray(normEstoqueAtual) ? normEstoqueAtual : [];
 
-      // 1A. Indexar planilha auxiliar ESTOQUE ATUAL (Fallback para produtos não encontrados no Saldo de Estoque)
+      // 1A. Indexar planilha auxiliar ESTOQUE ATUAL (Fallback de Picking e Marca)
       const pickingEstoqueAtualPorProd = new Map();
+      const marcaPorProdutoAtend = new Map();
       ultimaBaseEstoqueAtual.forEach(row => {
         const prodId = String(row['PRODUTO'] || '').trim();
         if (!prodId) return;
+
+        const marcaVal = String(row['MARCA'] || '').trim().toUpperCase();
+        if (marcaVal && marcaVal !== 'N/D' && marcaVal !== '-') {
+          marcaPorProdutoAtend.set(prodId, marcaVal);
+        }
 
         const pkRaw = String(row['PICKING'] || '').trim().toUpperCase();
         const saldoEst = parseNum(row['SALDO']);
@@ -4773,6 +4780,7 @@
           romaneioPendente: romaneioPendenteStr,
           produto: item.produto,
           descricao: item.descricao,
+          marca: marcaPorProdutoAtend.get(item.produto) || 'N/D',
           enderecoOrigem: item.enderecoOrigem,
           enderecoPicking: enderecoPicking || '-',
           todosPickings: todosPickingsStr,
@@ -5109,6 +5117,7 @@
         return r.romaneio.toUpperCase().includes(termo) ||
                r.produto.toUpperCase().includes(termo) ||
                r.descricao.toUpperCase().includes(termo) ||
+               (r.marca || '').toUpperCase().includes(termo) ||
                r.enderecoOrigem.toUpperCase().includes(termo) ||
                r.enderecoPicking.toUpperCase().includes(termo) ||
                r.todosPickings.toUpperCase().includes(termo) ||
@@ -5119,7 +5128,7 @@
       document.getElementById('modal-atend-contagem').textContent = `Exibindo ${lista.length} de ${modalDetalheState.registrosFiltrados.length} registros`;
 
       if (lista.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="13" class="p-6 text-center text-gray-500 italic">Nenhum registro encontrado para este filtro.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="14" class="p-6 text-center text-gray-500 italic">Nenhum registro encontrado para este filtro.</td></tr>';
         return;
       }
 
@@ -5143,6 +5152,7 @@
           <td class="p-2.5 font-mono font-semibold text-gray-700 whitespace-nowrap">${r.romaneio}</td>
           <td class="p-2.5 font-bold text-gray-900">${r.produto}</td>
           <td class="p-2.5 text-gray-700 max-w-[200px] truncate" title="${r.descricao}">${r.descricao}</td>
+          <td class="p-2.5 text-xs font-bold text-indigo-800">${r.marca || 'N/D'}</td>
           <td class="p-2.5 font-mono text-gray-600">${r.enderecoOrigem}</td>
           <td class="p-2.5 font-mono font-bold text-blue-900" title="${multiPickingTitle}">${r.enderecoPicking}</td>
           <td class="p-2.5 text-center">${fonteBadge}</td>
@@ -5246,6 +5256,7 @@
         "Romaneio Pendente": r.romaneioPendente,
         "Produto": r.produto,
         "Descrição": r.descricao,
+        "Marca": r.marca || "N/D",
         "Endereço Origem": r.enderecoOrigem,
         "Picking Separação": r.enderecoPicking,
         "Setor": r.setor,
@@ -5282,11 +5293,12 @@
       doc.setFontSize(8.5);
       doc.text(`Emissão: ${dataHora}   |   Itens Pendentes: ${pendentesLista.length}   |   Total Pendente: ${totalUnPendentes.toLocaleString('pt-BR')} un.`, 14, 22);
 
-      const head = [['Romaneio Pend.', 'Produto', 'Descrição', 'End. Origem', 'Picking Sep.', 'Setor', 'Qtd. Pend.']];
+      const head = [['Romaneio Pend.', 'Produto', 'Descrição', 'Marca', 'End. Origem', 'Picking Sep.', 'Setor', 'Qtd. Pend.']];
       const body = pendentesLista.map(r => [
         String(r.romaneioPendente),
         String(r.produto),
         String(r.descricao),
+        String(r.marca || 'N/D'),
         String(r.enderecoOrigem),
         String(r.enderecoPicking),
         String(r.setor),
@@ -5318,13 +5330,14 @@
         },
         alternateRowStyles: { fillColor: [245, 248, 252] },
         columnStyles: {
-          0: { cellWidth: 38, fontStyle: 'bold', halign: 'left' },
-          1: { cellWidth: 20, fontStyle: 'bold', halign: 'center' },
+          0: { cellWidth: 34, fontStyle: 'bold', halign: 'left' },
+          1: { cellWidth: 18, fontStyle: 'bold', halign: 'center' },
           2: { cellWidth: 'auto', halign: 'left' },
-          3: { cellWidth: 34, halign: 'center', fontStyle: 'bold' },
-          4: { cellWidth: 34, halign: 'center', fontStyle: 'bold', textColor: [30, 58, 138] },
-          5: { cellWidth: 36, halign: 'left' },
-          6: { cellWidth: 24, halign: 'right', fontStyle: 'bold', textColor: [185, 28, 28] }
+          3: { cellWidth: 30, halign: 'left', fontStyle: 'bold' },
+          4: { cellWidth: 30, halign: 'center', fontStyle: 'bold' },
+          5: { cellWidth: 30, halign: 'center', fontStyle: 'bold', textColor: [30, 58, 138] },
+          6: { cellWidth: 32, halign: 'left' },
+          7: { cellWidth: 22, halign: 'right', fontStyle: 'bold', textColor: [185, 28, 28] }
         },
         didDrawPage: (data) => {
           const pageCount = doc.internal.getNumberOfPages();
@@ -5375,6 +5388,7 @@
         "Romaneio Pendente": r.romaneioPendente,
         "Produto": r.produto,
         "Descrição": r.descricao,
+        "Marca": r.marca || "N/D",
         "Endereço Origem": r.enderecoOrigem,
         "Picking Separação": r.enderecoPicking,
         "Setor": r.setor,
