@@ -208,6 +208,9 @@
         <button id="tab-btn-planejamento" onclick="switchTab('planejamento')" class="px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-emerald-300 hover:text-white">
           <i class="fas fa-chart-line"></i> Planejamento & Evolução
         </button>
+        <button id="tab-btn-naoatendidos" onclick="switchTab('naoatendidos')" class="px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-rose-300 hover:text-white">
+          <i class="fas fa-exclamation-triangle"></i> Produtos Não Atendidos
+        </button>
       </nav>
       </div>
     </div>
@@ -1684,7 +1687,336 @@
   <!-- ===================================================================== -->
   <!-- SCRIPT UNIFICADO (INDEXEDDB CACHE + MAPA WMS + ETIQUETAS + PDF ZEBRA) -->
   <!-- ===================================================================== -->
-  <script type="module">
+  
+  <!-- ===================================================================== -->
+  <!-- ABA: GESTÃO DE PRODUTOS NÃO ATENDIDOS (ÚNICA IMPORTAÇÃO MENSAL)       -->
+  <!-- ===================================================================== -->
+  <div id="view-naoatendidos" class="hidden flex-1 bg-slate-50 pb-12">
+    <div class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+      <!-- Cabeçalho da Aba -->
+      <div class="bg-gradient-to-r from-blue-900 via-blue-800 to-rose-700 rounded-xl shadow-md p-6 text-white flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="inline-flex items-center gap-2 bg-white/15 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-2">
+            <i class="fas fa-shield-alt"></i> Fonte Única de Importação Mensal
+          </div>
+          <h2 class="text-2xl font-extrabold flex items-center gap-2.5">
+            <i class="fas fa-exclamation-triangle text-amber-300"></i>
+            Gestão de Produtos Não Atendidos
+          </h2>
+          <p class="text-blue-100 text-sm mt-1">
+            Monitoramento de ocorrências zero, dias consecutivos sem atendimento, recorrência por rua/endereço e tratativa integrada com o Controle de Estoque.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="window.naExportarExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-lg shadow transition flex items-center gap-2 text-sm">
+            <i class="fas fa-file-excel"></i> Exportar Controle de Estoque (.xlsx)
+          </button>
+          <button onclick="window.naAbrirHistoricoImport()" class="bg-white/15 hover:bg-white/25 text-white font-bold px-4 py-2.5 rounded-lg border border-white/25 transition flex items-center gap-2 text-sm">
+            <i class="fas fa-history"></i> Histórico de Importações
+          </button>
+        </div>
+      </div>
+
+      <!-- 4. IMPORTAÇÃO CENTRALIZADA DO ARQUIVO DE RESSUPRIMENTO MENSAL -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-blue-900 flex items-center gap-2">
+              <i class="fas fa-cloud-upload-alt text-rose-600"></i>
+              Importação do Arquivo de Ressuprimento Mensal (Exclusiva desta aba)
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Validação automática de colunas, detecção de produtos/endereços inconsistentes, bloqueio de arquivos duplicados e histórico auditável.
+            </p>
+          </div>
+          <span id="na-import-status-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+            Nenhum arquivo mensal carregado
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+          <div class="lg:col-span-7">
+            <label for="na-file-mensal" class="flex flex-col items-center justify-center border-2 border-dashed border-blue-300 hover:border-blue-500 bg-blue-50/40 rounded-xl p-4 cursor-pointer transition">
+              <div class="flex items-center gap-3 text-blue-800">
+                <i class="fas fa-file-excel text-2xl text-emerald-600"></i>
+                <div class="text-left">
+                  <div class="text-sm font-bold">Clique para selecionar o arquivo de Ressuprimento Mensal (.xlsx, .xls, .csv)</div>
+                  <div class="text-[11px] text-slate-500">Colunas esperadas: Data, Código/Produto, Descrição, Rua, Endereço, Qtd Prevista/Solicitada, Qtd Atendida/Separada</div>
+                </div>
+              </div>
+              <input id="na-file-mensal" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="window.naProcessarUploadMensal(event)">
+            </label>
+          </div>
+          <div class="lg:col-span-5 grid grid-cols-3 gap-2 text-center">
+            <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+              <div class="text-[10px] font-bold text-slate-500 uppercase">Registros Válidos</div>
+              <div id="na-val-validos" class="text-lg font-extrabold text-emerald-600">0</div>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+              <div class="text-[10px] font-bold text-slate-500 uppercase">Inconsistências</div>
+              <div id="na-val-inconsist" class="text-lg font-extrabold text-amber-600">0</div>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-lg p-2.5">
+              <div class="text-[10px] font-bold text-slate-500 uppercase">Importações</div>
+              <div id="na-val-imports" class="text-lg font-extrabold text-blue-700">0</div>
+            </div>
+          </div>
+        </div>
+        <div id="na-import-feedback" class="hidden mt-3 text-xs rounded-lg p-3 border"></div>
+      </div>
+
+      <!-- KPIs Gerenciais -->
+      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div class="bg-white rounded-xl shadow-sm border-l-4 border-rose-600 p-4">
+          <div class="text-[11px] font-bold text-slate-500 uppercase">Ocorrências (Zero)</div>
+          <div id="na-kpi-ocorrencias" class="text-2xl font-extrabold text-rose-700 mt-1">0</div>
+          <div class="text-[10px] text-slate-400">No período filtrado</div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border-l-4 border-blue-700 p-4">
+          <div class="text-[11px] font-bold text-slate-500 uppercase">Produtos Únicos</div>
+          <div id="na-kpi-produtos" class="text-2xl font-extrabold text-blue-900 mt-1">0</div>
+          <div class="text-[10px] text-slate-400">Sem atendimento</div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border-l-4 border-red-600 p-4">
+          <div class="text-[11px] font-bold text-slate-500 uppercase">Críticos (3+ dias)</div>
+          <div id="na-kpi-criticos" class="text-2xl font-extrabold text-red-600 mt-1">0</div>
+          <div class="text-[10px] text-slate-400">Consecutivos</div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border-l-4 border-amber-500 p-4">
+          <div class="text-[11px] font-bold text-slate-500 uppercase">Reincidentes</div>
+          <div id="na-kpi-reincidentes" class="text-2xl font-extrabold text-amber-600 mt-1">0</div>
+          <div class="text-[10px] text-slate-400">2+ ocorrências</div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border-l-4 border-emerald-600 p-4">
+          <div class="text-[11px] font-bold text-slate-500 uppercase">% Atendimento Geral</div>
+          <div id="na-kpi-perc" class="text-2xl font-extrabold text-emerald-700 mt-1">0%</div>
+          <div class="text-[10px] text-slate-400">Qtd atendida / prevista</div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border-l-4 border-indigo-600 p-4">
+          <div class="text-[11px] font-bold text-slate-500 uppercase">Tratativas Resolvidas</div>
+          <div id="na-kpi-resolvidos" class="text-2xl font-extrabold text-indigo-700 mt-1">0</div>
+          <div class="text-[10px] text-slate-400">Baixadas c/ justificativa</div>
+        </div>
+      </div>
+
+      <!-- 2. INDICADORES VISUAIS E GRÁFICOS (CHART.JS) -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+          <h4 class="text-sm font-bold text-blue-900 mb-3 flex items-center gap-2">
+            <i class="fas fa-road text-rose-600"></i> Top 10 Ruas com Maior Índice de Não Atendimento (Zero)
+          </h4>
+          <div class="h-64 relative"><canvas id="na-chart-top-ruas"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+          <h4 class="text-sm font-bold text-blue-900 mb-3 flex items-center gap-2">
+            <i class="fas fa-map-marker-alt text-red-600"></i> Top 10 Endereços Campeões em Ocorrências de Zero
+          </h4>
+          <div class="h-64 relative"><canvas id="na-chart-top-enderecos"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+          <h4 class="text-sm font-bold text-blue-900 mb-3 flex items-center gap-2">
+            <i class="fas fa-percentage text-blue-700"></i> Percentual de Atendimento por Rua (%)
+          </h4>
+          <div class="h-64 relative"><canvas id="na-chart-perc-rua"></canvas></div>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+          <h4 class="text-sm font-bold text-blue-900 mb-3 flex items-center gap-2">
+            <i class="fas fa-chart-line text-amber-600"></i> Evolução Diária de Produtos Não Atendidos
+          </h4>
+          <div class="h-64 relative"><canvas id="na-chart-evolucao"></canvas></div>
+        </div>
+      </div>
+
+      <!-- 5. FILTROS INTELIGENTES -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h4 class="text-sm font-bold text-blue-900 flex items-center gap-2">
+            <i class="fas fa-filter text-blue-700"></i> Filtros Inteligentes
+          </h4>
+          <button onclick="window.naLimparFiltros()" class="text-xs font-bold text-slate-500 hover:text-rose-600 transition">
+            <i class="fas fa-times-circle"></i> Limpar Filtros
+          </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Data Início</label>
+            <input id="na-flt-dt-ini" type="date" onchange="window.naRenderAll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Data Fim</label>
+            <input id="na-flt-dt-fim" type="date" onchange="window.naRenderAll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Rua</label>
+            <select id="na-flt-rua" onchange="window.naRenderAll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
+              <option value="">Todas</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Endereço</label>
+            <input id="na-flt-end" type="text" placeholder="Ex: 21-37-011" oninput="window.naRenderAll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Produto (Cód/Desc)</label>
+            <input id="na-flt-prod" type="text" placeholder="Buscar produto..." oninput="window.naRenderAll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Status Tratativa</label>
+            <select id="na-flt-status" onchange="window.naRenderAll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
+              <option value="">Todos</option>
+              <option value="Pendente">Pendente</option>
+              <option value="Em análise">Em análise</option>
+              <option value="Em revisita">Em revisita</option>
+              <option value="Aguardando ajuste">Aguardando ajuste</option>
+              <option value="Resolvido">Resolvido</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Dias Consecutivos</label>
+            <select id="na-flt-dias" onchange="window.naRenderAll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
+              <option value="">Todos</option>
+              <option value="1">1 dia</option>
+              <option value="2">2 dias</option>
+              <option value="3+">3+ dias (Crítico)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1 & 3. TABELA DE MONITORAMENTO, RANKING E TRATATIVA -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-bold text-blue-900 flex items-center gap-2">
+              <i class="fas fa-list-ol text-rose-600"></i> Ranking e Monitoramento de Produtos Não Atendidos
+            </h4>
+            <p class="text-[11px] text-slate-500">Ordenado por dias consecutivos sem atendimento e recorrência. Clique em "Tratar" para registrar investigação e dar baixa.</p>
+          </div>
+          <span id="na-table-count" class="text-xs font-bold bg-blue-50 text-blue-800 px-3 py-1 rounded-full">0 itens</span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-blue-950 text-white uppercase text-[10px] tracking-wider">
+              <tr>
+                <th class="px-3 py-2.5">Criticidade</th>
+                <th class="px-3 py-2.5">Produto</th>
+                <th class="px-3 py-2.5">Rua / Endereço</th>
+                <th class="px-3 py-2.5 text-right">Prev. / Atend.</th>
+                <th class="px-3 py-2.5 text-center">Dias Consec.</th>
+                <th class="px-3 py-2.5 text-center">Ocorrências</th>
+                <th class="px-3 py-2.5">Última Ocorr.</th>
+                <th class="px-3 py-2.5">Status</th>
+                <th class="px-3 py-2.5">Responsável / Causa</th>
+                <th class="px-3 py-2.5 text-center">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="na-tbody" class="divide-y divide-slate-200">
+              <tr>
+                <td colspan="10" class="px-4 py-8 text-center text-slate-400">
+                  Importe o arquivo de ressuprimento mensal acima para carregar o monitoramento de produtos não atendidos.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- MODAL: TRATATIVA E HISTÓRICO DE OCORRÊNCIA -->
+  <div id="na-modal-tratativa" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200">
+      <div class="bg-blue-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 class="font-bold text-sm flex items-center gap-2">
+          <i class="fas fa-clipboard-check text-amber-300"></i> Tratativa de Ocorrência — Controle de Estoque
+        </h3>
+        <button onclick="window.naFecharModalTratativa()" class="text-white/80 hover:text-white text-lg">&times;</button>
+      </div>
+      <div class="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+        <div id="na-modal-prod-info" class="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs"></div>
+
+        <input type="hidden" id="na-modal-key">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Status de Tratamento *</label>
+            <select id="na-modal-status" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-semibold">
+              <option value="Pendente">Pendente</option>
+              <option value="Em análise">Em análise</option>
+              <option value="Em revisita">Em revisita</option>
+              <option value="Aguardando ajuste">Aguardando ajuste</option>
+              <option value="Resolvido">Resolvido (Baixa)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Responsável pela Tratativa *</label>
+            <input id="na-modal-resp" type="text" placeholder="Ex: Controle de Estoque / Nome" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Classificação da Causa (Controle de Estoque)</label>
+          <select id="na-modal-causa" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs">
+            <option value="">-- Selecione a causa --</option>
+            <option value="Falta real de estoque">Falta real de estoque</option>
+            <option value="Divergência de estoque físico x sistema">Divergência de estoque físico x sistema</option>
+            <option value="Necessidade de revisita ao endereço">Necessidade de revisita ao endereço</option>
+            <option value="Erro de endereçamento">Erro de endereçamento</option>
+            <option value="Necessidade de ajuste de estoque">Necessidade de ajuste de estoque</option>
+            <option value="Produto armazenado em endereço incorreto">Produto armazenado em endereço incorreto</option>
+            <option value="Problema de ressuprimento">Problema de ressuprimento</option>
+            <option value="Outras ocorrências operacionais">Outras ocorrências operacionais</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Observações / Ação Realizada</label>
+          <textarea id="na-modal-obs" rows="3" placeholder="Descreva o motivo identificado e a ação executada (obrigatório para baixar como Resolvido)." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs"></textarea>
+        </div>
+
+        <div>
+          <div class="text-[11px] font-bold text-slate-600 uppercase mb-1.5">Histórico de Tratativas desta Ocorrência</div>
+          <div id="na-modal-historico" class="bg-slate-50 border border-slate-200 rounded-lg p-3 max-h-36 overflow-y-auto space-y-2 text-[11px]"></div>
+        </div>
+      </div>
+      <div class="bg-slate-100 px-5 py-3 flex justify-end gap-2 border-t border-slate-200">
+        <button onclick="window.naFecharModalTratativa()" class="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-900">Cancelar</button>
+        <button onclick="window.naSalvarTratativa()" class="bg-blue-700 hover:bg-blue-800 text-white px-5 py-2 rounded-lg text-xs font-bold shadow">
+          <i class="fas fa-save mr-1"></i> Salvar Tratativa
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: HISTÓRICO DE IMPORTAÇÕES MENSAIS -->
+  <div id="na-modal-imports" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl max-w-3xl w-full overflow-hidden border border-slate-200">
+      <div class="bg-blue-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 class="font-bold text-sm flex items-center gap-2">
+          <i class="fas fa-history text-amber-300"></i> Histórico de Arquivos Mensais Importados
+        </h3>
+        <button onclick="document.getElementById('na-modal-imports').classList.add('hidden')" class="text-white/80 hover:text-white text-lg">&times;</button>
+      </div>
+      <div class="p-5 max-h-[70vh] overflow-y-auto">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-100 text-slate-700 uppercase text-[10px]">
+            <tr>
+              <th class="px-3 py-2">Data / Hora</th>
+              <th class="px-3 py-2">Arquivo</th>
+              <th class="px-3 py-2 text-center">Válidos</th>
+              <th class="px-3 py-2 text-center">Inconsistências</th>
+              <th class="px-3 py-2">Resultado</th>
+            </tr>
+          </thead>
+          <tbody id="na-imports-tbody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.5.2/firebase-app.js";
     import { getFirestore, collection, addDoc, serverTimestamp, query, where, getDocs, doc, setDoc, getDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.5.2/firebase-firestore.js";
 
@@ -1952,11 +2284,12 @@
     // CONTROLE DE ABAS
     // -------------------------------------------------------------------------
     window.switchTab = (tabName) => {
-      const tabs = ['mapa', 'atendimento', 'etiquetas', 'compra', 'planejamento'];
+      const tabs = ['mapa', 'atendimento', 'etiquetas', 'compra', 'planejamento', 'naoatendidos'];
       const activeClass = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 bg-blue-600 text-white shadow";
       const inactiveClass = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-blue-200 hover:text-white";
       const compraInactiveClass = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-amber-300 hover:text-white";
       const planInactiveClass = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-emerald-300 hover:text-white";
+      const naoAtendInactiveClass = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 text-rose-300 hover:text-white";
 
       tabs.forEach(t => {
         const viewEl = document.getElementById(`view-${t}`);
@@ -1968,6 +2301,8 @@
               btnEl.className = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 bg-amber-500 text-slate-950 shadow";
             } else if (t === 'planejamento') {
               btnEl.className = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 bg-emerald-600 text-white shadow";
+            } else if (t === 'naoatendidos') {
+              btnEl.className = "px-4 py-2 rounded-md text-sm font-bold transition flex items-center gap-2 bg-rose-600 text-white shadow";
             } else {
               btnEl.className = activeClass;
             }
@@ -1975,6 +2310,7 @@
             viewEl.classList.add('hidden');
             if (t === 'compra') btnEl.className = compraInactiveClass;
             else if (t === 'planejamento') btnEl.className = planInactiveClass;
+            else if (t === 'naoatendidos') btnEl.className = naoAtendInactiveClass;
             else btnEl.className = inactiveClass;
           }
         }
@@ -1983,6 +2319,8 @@
         mcUpdateDashboard();
       } else if (tabName === 'planejamento') {
         planAtualizarDashboard();
+      } else if (tabName === 'naoatendidos') {
+        if (typeof window.naInitAndRender === 'function') window.naInitAndRender();
       }
     };
 
@@ -6071,5 +6409,455 @@
     planAtualizarDashboard();
 
   </script>
+
+  <script>
+    (function() {
+      const STORAGE_RECORDS = 'wms_na_records_v1';
+      const STORAGE_IMPORTS = 'wms_na_imports_v1';
+      const STORAGE_TRATATIVAS = 'wms_na_tratativas_v1';
+
+      let naRecords = [];
+      let naImports = [];
+      let naTratativas = {};
+      let naCharts = {};
+
+      function loadState() {
+        try { naRecords = JSON.parse(localStorage.getItem(STORAGE_RECORDS) || '[]'); } catch (e) { naRecords = []; }
+        try { naImports = JSON.parse(localStorage.getItem(STORAGE_IMPORTS) || '[]'); } catch (e) { naImports = []; }
+        try { naTratativas = JSON.parse(localStorage.getItem(STORAGE_TRATATIVAS) || '{}'); } catch (e) { naTratativas = {}; }
+      }
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_RECORDS, JSON.stringify(naRecords));
+          localStorage.setItem(STORAGE_IMPORTS, JSON.stringify(naImports));
+          localStorage.setItem(STORAGE_TRATATIVAS, JSON.stringify(naTratativas));
+        } catch (e) {
+          console.warn('Limite de localStorage atingido:', e);
+        }
+      }
+
+      function normKey(s) {
+        return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+      }
+
+      function findCol(headers, candidates) {
+        const mapped = headers.map(h => ({ raw: h, n: normKey(h) }));
+        for (const c of candidates) {
+          const nc = normKey(c);
+          const exact = mapped.find(m => m.n === nc);
+          if (exact) return exact.raw;
+        }
+        for (const c of candidates) {
+          const nc = normKey(c);
+          const partial = mapped.find(m => m.n.includes(nc));
+          if (partial) return partial.raw;
+        }
+        return null;
+      }
+
+      function parseDateISO(val) {
+        if (!val) return '';
+        if (typeof val === 'number' && val > 30000 && val < 70000) {
+          const d = new Date(Math.round((val - 25569) * 86400 * 1000));
+          return d.toISOString().slice(0, 10);
+        }
+        const s = String(val).trim();
+        const m1 = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+        if (m1) return `${m1[3]}-${m1[2]}-${m1[1]}`;
+        const m2 = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (m2) return `${m2[1]}-${m2[2]}-${m2[3]}`;
+        return '';
+      }
+
+      function parseNum(v) {
+        if (typeof v === 'number') return isNaN(v) ? 0 : v;
+        const s = String(v || '').trim().replace(/\./g, '').replace(',', '.');
+        const n = parseFloat(s);
+        return isNaN(n) ? 0 : n;
+      }
+
+      function extractRua(endereco, ruaColVal) {
+        if (ruaColVal && String(ruaColVal).trim()) return String(ruaColVal).trim().toUpperCase();
+        const e = String(endereco || '').trim().toUpperCase();
+        if (!e) return 'S/R';
+        const m = e.match(/^([A-Z]?\d{1,3})[\.\-\s]/);
+        if (m) return m[1];
+        return e.slice(0, 3);
+      }
+
+      function simpleHash(str) {
+        let h = 0;
+        for (let i = 0; i < str.length; i++) {
+          h = ((h << 5) - h) + str.charCodeAt(i);
+          h |= 0;
+        }
+        return 'H' + Math.abs(h).toString(36);
+      }
+
+      window.naProcessarUploadMensal = function(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        loadState();
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const wb = XLSX.read(data, { type: 'array' });
+            const sheet = wb.Sheets[wb.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+            const fb = document.getElementById('na-import-feedback');
+
+            if (!rows.length) {
+              showFeedback('error', 'Arquivo vazio ou sem linhas legíveis.');
+              event.target.value = '';
+              return;
+            }
+
+            const sig = simpleHash(file.name + '_' + file.size + '_' + rows.length);
+            if (naImports.some(i => i.sig === sig)) {
+              showFeedback('warn', `Importação duplicada bloqueada: o arquivo "${file.name}" já foi importado anteriormente.`);
+              event.target.value = '';
+              return;
+            }
+
+            const headers = Object.keys(rows[0]);
+            const colData = findCol(headers, ['data', 'dt', 'data_mapa', 'data_emissao', 'datamov']);
+            const colCod = findCol(headers, ['codigo', 'cod', 'codprod', 'produto', 'sku', 'item']);
+            const colDesc = findCol(headers, ['descricao', 'desc', 'nomeproduto', 'produto_desc']);
+            const colRua = findCol(headers, ['rua', 'corredor']);
+            const colEnd = findCol(headers, ['endereco', 'end', 'origem', 'tipoend', 'local', 'picking']);
+            const colPrev = findCol(headers, ['qtdprevista', 'qtdeped', 'solicitado', 'qtdsolicitada', 'previsto', 'qtde', 'qtd']);
+            const colAtend = findCol(headers, ['qtdatendida', 'atendido', 'separado', 'qtdseparada', 'atendida']);
+
+            let validos = 0, inconsist = 0;
+            const parsed = [];
+
+            for (const r of rows) {
+              const cod = String(colCod ? r[colCod] : '').trim();
+              const end = String(colEnd ? r[colEnd] : '').trim();
+              if (!cod || !end) {
+                inconsist++;
+                continue;
+              }
+              const dt = parseDateISO(colData ? r[colData] : '') || new Date().toISOString().slice(0, 10);
+              const desc = String(colDesc ? r[colDesc] : '').trim() || `Produto ${cod}`;
+              const rua = extractRua(end, colRua ? r[colRua] : '');
+              const prev = colPrev ? parseNum(r[colPrev]) : 1;
+              const atend = colAtend ? parseNum(r[colAtend]) : 0;
+              validos++;
+              parsed.push({ dt, cod, desc, rua, end, prev, atend });
+            }
+
+            naRecords = naRecords.concat(parsed);
+            naImports.unshift({
+              sig,
+              dataHora: new Date().toLocaleString('pt-BR'),
+              arquivo: file.name,
+              validos,
+              inconsist,
+              resultado: inconsist > 0 ? `Sucesso com ${inconsist} inconsistência(s)` : 'Sucesso (100% válido)'
+            });
+
+            saveState();
+            showFeedback('ok', `Arquivo "${file.name}" importado com sucesso! ${validos} registros válidos adicionados, ${inconsist} inconsistências ignoradas.`);
+            window.naInitAndRender();
+          } catch (err) {
+            showFeedback('error', 'Erro ao ler o arquivo Excel/CSV: ' + err.message);
+          }
+          event.target.value = '';
+        };
+        reader.readAsArrayBuffer(file);
+      };
+
+      function showFeedback(type, msg) {
+        const fb = document.getElementById('na-import-feedback');
+        if (!fb) return;
+        fb.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-800', 'bg-amber-50', 'border-amber-300', 'text-amber-800', 'bg-rose-50', 'border-rose-300', 'text-rose-800');
+        if (type === 'ok') fb.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-800');
+        else if (type === 'warn') fb.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-800');
+        else fb.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-800');
+        fb.textContent = msg;
+      }
+
+      function calcConsecutiveDays(datesSet) {
+        const sorted = Array.from(datesSet).filter(Boolean).sort();
+        if (!sorted.length) return 0;
+        let maxRun = 1, cur = 1;
+        for (let i = 1; i < sorted.length; i++) {
+          const d1 = new Date(sorted[i - 1] + 'T00:00:00');
+          const d2 = new Date(sorted[i] + 'T00:00:00');
+          const diff = Math.round((d2 - d1) / 86400000);
+          if (diff === 1) { cur++; if (cur > maxRun) maxRun = cur; }
+          else if (diff > 1) { cur = 1; }
+        }
+        return maxRun;
+      }
+
+      function getFilteredRaw() {
+        const dtIni = document.getElementById('na-flt-dt-ini')?.value || '';
+        const dtFim = document.getElementById('na-flt-dt-fim')?.value || '';
+        const rua = document.getElementById('na-flt-rua')?.value || '';
+        const end = (document.getElementById('na-flt-end')?.value || '').trim().toLowerCase();
+        const prod = (document.getElementById('na-flt-prod')?.value || '').trim().toLowerCase();
+
+        return naRecords.filter(r => {
+          if (dtIni && r.dt < dtIni) return false;
+          if (dtFim && r.dt > dtFim) return false;
+          if (rua && r.rua !== rua) return false;
+          if (end && !r.end.toLowerCase().includes(end)) return false;
+          if (prod && !(`${r.cod} ${r.desc}`).toLowerCase().includes(prod)) return false;
+          return true;
+        });
+      }
+
+      function aggregateItems(raw) {
+        const map = new Map();
+        raw.forEach(r => {
+          const isZero = r.atend < r.prev || r.atend === 0;
+          const key = `${r.cod}__${r.end}`;
+          if (!map.has(key)) {
+            map.set(key, {
+              key, cod: r.cod, desc: r.desc, rua: r.rua, end: r.end,
+              prevTotal: 0, atendTotal: 0, ocorrenciasZero: 0,
+              datesZero: new Set(), lastDate: '', histDates: []
+            });
+          }
+          const it = map.get(key);
+          it.prevTotal += r.prev;
+          it.atendTotal += r.atend;
+          if (isZero) {
+            it.ocorrenciasZero++;
+            it.datesZero.add(r.dt);
+            if (!it.lastDate || r.dt > it.lastDate) it.lastDate = r.dt;
+            it.histDates.push(r.dt);
+          }
+        });
+
+        const stFilter = document.getElementById('na-flt-status')?.value || '';
+        const diasFilter = document.getElementById('na-flt-dias')?.value || '';
+
+        const list = [];
+        map.forEach(it => {
+          if (it.ocorrenciasZero === 0) return;
+          const diasConsec = calcConsecutiveDays(it.datesZero);
+          const tr = naTratativas[it.key] || { status: 'Pendente', resp: '', causa: '', obs: '', historico: [] };
+          if (stFilter && tr.status !== stFilter) return;
+          if (diasFilter === '1' && diasConsec !== 1) return;
+          if (diasFilter === '2' && diasConsec !== 2) return;
+          if (diasFilter === '3+' && diasConsec < 3) return;
+          list.push({ ...it, diasConsec, tr });
+        });
+
+        list.sort((a, b) => b.diasConsec - a.diasConsec || b.ocorrenciasZero - a.ocorrenciasZero);
+        return list;
+      }
+
+      window.naInitAndRender = function() {
+        loadState();
+        const lastImp = naImports[0];
+        const badge = document.getElementById('na-import-status-badge');
+        if (badge) {
+          badge.textContent = lastImp ? `Última: ${lastImp.arquivo} (${lastImp.dataHora})` : 'Nenhum arquivo mensal carregado';
+        }
+        document.getElementById('na-val-validos').textContent = lastImp ? lastImp.validos : 0;
+        document.getElementById('na-val-inconsist').textContent = lastImp ? lastImp.inconsist : 0;
+        document.getElementById('na-val-imports').textContent = naImports.length;
+
+        const ruaSel = document.getElementById('na-flt-rua');
+        if (ruaSel) {
+          const cur = ruaSel.value;
+          const ruas = Array.from(new Set(naRecords.map(r => r.rua))).sort();
+          ruaSel.innerHTML = '<option value="">Todas</option>' + ruas.map(r => `<option value="${r}">${r}</option>`).join('');
+          ruaSel.value = cur;
+        }
+        window.naRenderAll();
+      };
+
+      window.naLimparFiltros = function() {
+        ['na-flt-dt-ini','na-flt-dt-fim','na-flt-rua','na-flt-end','na-flt-prod','na-flt-status','na-flt-dias'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) el.value = '';
+        });
+        window.naRenderAll();
+      };
+
+      window.naRenderAll = function() {
+        const raw = getFilteredRaw();
+        const items = aggregateItems(raw);
+
+        const totalOcorr = items.reduce((s, x) => s + x.ocorrenciasZero, 0);
+        const criticos = items.filter(x => x.diasConsec >= 3).length;
+        const reincidentes = items.filter(x => x.ocorrenciasZero >= 2).length;
+        const resolvidos = items.filter(x => x.tr.status === 'Resolvido').length;
+        const sumPrev = raw.reduce((s, r) => s + r.prev, 0);
+        const sumAtend = raw.reduce((s, r) => s + r.atend, 0);
+        const perc = sumPrev > 0 ? ((sumAtend / sumPrev) * 100).toFixed(1) : '0.0';
+
+        document.getElementById('na-kpi-ocorrencias').textContent = totalOcorr;
+        document.getElementById('na-kpi-produtos').textContent = items.length;
+        document.getElementById('na-kpi-criticos').textContent = criticos;
+        document.getElementById('na-kpi-reincidentes').textContent = reincidentes;
+        document.getElementById('na-kpi-perc').textContent = `${perc}%`;
+        document.getElementById('na-kpi-resolvidos').textContent = resolvidos;
+        document.getElementById('na-table-count').textContent = `${items.length} itens`;
+
+        const tbody = document.getElementById('na-tbody');
+        if (!items.length) {
+          tbody.innerHTML = '<tr><td colspan="10" class="px-4 py-8 text-center text-slate-400">Nenhuma ocorrência encontrada para os filtros selecionados.</td></tr>';
+        } else {
+          tbody.innerHTML = items.map(it => {
+            const critBadge = it.diasConsec >= 3
+              ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 border border-red-300">CRÍTICO ${it.diasConsec}d</span>`
+              : it.diasConsec === 2
+                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">ATENÇÃO 2d</span>`
+                : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">1 dia</span>`;
+            const reinc = it.ocorrenciasZero >= 2 ? ' <i class="fas fa-redo-alt text-amber-600 ml-1" title="Reincidente"></i>' : '';
+            const stCls = it.tr.status === 'Resolvido' ? 'bg-emerald-100 text-emerald-800'
+              : it.tr.status === 'Pendente' ? 'bg-rose-100 text-rose-800'
+              : 'bg-indigo-100 text-indigo-800';
+            return `<tr class="hover:bg-slate-50">
+              <td class="px-3 py-2 whitespace-nowrap">${critBadge}</td>
+              <td class="px-3 py-2"><div class="font-bold text-slate-800">${it.cod}</div><div class="text-[11px] text-slate-500 truncate max-w-[210px]">${it.desc}</div></td>
+              <td class="px-3 py-2 whitespace-nowrap"><span class="font-bold text-blue-900">${it.rua}</span><div class="text-[11px] text-slate-500">${it.end}</div></td>
+              <td class="px-3 py-2 text-right whitespace-nowrap">${it.prevTotal} / <span class="font-bold text-rose-600">${it.atendTotal}</span></td>
+              <td class="px-3 py-2 text-center font-extrabold">${it.diasConsec}</td>
+              <td class="px-3 py-2 text-center font-bold">${it.ocorrenciasZero}${reinc}</td>
+              <td class="px-3 py-2 whitespace-nowrap">${it.lastDate || '-'}</td>
+              <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${stCls}">${it.tr.status}</span></td>
+              <td class="px-3 py-2 text-[11px]"><div class="font-semibold text-slate-700">${it.tr.resp || '-'}</div><div class="text-slate-500 truncate max-w-[160px]">${it.tr.causa || '-'}</div></td>
+              <td class="px-3 py-2 text-center"><button onclick="window.naAbrirTratativa('${it.key.replace(/'/g,"\\'")}')" class="bg-blue-700 hover:bg-blue-800 text-white px-2.5 py-1 rounded text-[11px] font-bold">Tratar</button></td>
+            </tr>`;
+          }).join('');
+        }
+
+        renderCharts(raw);
+      };
+
+      function renderCharts(raw) {
+        if (typeof Chart === 'undefined') return;
+        const ruaZero = {}, endZero = {}, ruaPrev = {}, ruaAtend = {}, dayZero = {};
+        raw.forEach(r => {
+          const isZero = r.atend < r.prev || r.atend === 0;
+          ruaPrev[r.rua] = (ruaPrev[r.rua] || 0) + r.prev;
+          ruaAtend[r.rua] = (ruaAtend[r.rua] || 0) + r.atend;
+          if (isZero) {
+            ruaZero[r.rua] = (ruaZero[r.rua] || 0) + 1;
+            endZero[r.end] = (endZero[r.end] || 0) + 1;
+            dayZero[r.dt] = (dayZero[r.dt] || 0) + 1;
+          }
+        });
+
+        const topRuas = Object.entries(ruaZero).sort((a,b)=>b[1]-a[1]).slice(0,10);
+        const topEnds = Object.entries(endZero).sort((a,b)=>b[1]-a[1]).slice(0,10);
+        const ruasPerc = Object.keys(ruaPrev).sort().map(r => [r, ruaPrev[r] > 0 ? +((ruaAtend[r]/ruaPrev[r])*100).toFixed(1) : 0]);
+        const days = Object.entries(dayZero).sort((a,b)=>a[0].localeCompare(b[0]));
+
+        drawBar('na-chart-top-ruas', 'Ocorrências Zero', topRuas.map(x=>x[0]), topRuas.map(x=>x[1]), '#dc2626');
+        drawBar('na-chart-top-enderecos', 'Ocorrências Zero', topEnds.map(x=>x[0]), topEnds.map(x=>x[1]), '#b91c1c', true);
+        drawBar('na-chart-perc-rua', '% Atendimento', ruasPerc.map(x=>x[0]), ruasPerc.map(x=>x[1]), '#1d4ed8');
+        drawLine('na-chart-evolucao', 'Não Atendidos / Dia', days.map(x=>x[0]), days.map(x=>x[1]), '#d97706');
+      }
+
+      function drawBar(id, label, labels, data, color, horiz=false) {
+        if (naCharts[id]) naCharts[id].destroy();
+        const el = document.getElementById(id);
+        if (!el) return;
+        naCharts[id] = new Chart(el, {
+          type: 'bar',
+          data: { labels, datasets: [{ label, data, backgroundColor: color, borderRadius: 4 }] },
+          options: { indexAxis: horiz ? 'y' : 'x', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+      }
+      function drawLine(id, label, labels, data, color) {
+        if (naCharts[id]) naCharts[id].destroy();
+        const el = document.getElementById(id);
+        if (!el) return;
+        naCharts[id] = new Chart(el, {
+          type: 'line',
+          data: { labels, datasets: [{ label, data, borderColor: color, backgroundColor: color+'22', fill: true, tension: 0.3 }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+        });
+      }
+
+      window.naAbrirTratativa = function(key) {
+        const items = aggregateItems(getFilteredRaw());
+        const it = items.find(x => x.key === key);
+        if (!it) return;
+        document.getElementById('na-modal-key').value = key;
+        document.getElementById('na-modal-prod-info').innerHTML = `<strong>${it.cod} - ${it.desc}</strong> | Rua: <b>${it.rua}</b> | Endereço: <b>${it.end}</b> | Dias consecutivos: <b>${it.diasConsec}</b> | Ocorrências: <b>${it.ocorrenciasZero}</b>`;
+        document.getElementById('na-modal-status').value = it.tr.status || 'Pendente';
+        document.getElementById('na-modal-resp').value = it.tr.resp || '';
+        document.getElementById('na-modal-causa').value = it.tr.causa || '';
+        document.getElementById('na-modal-obs').value = it.tr.obs || '';
+        const histEl = document.getElementById('na-modal-historico');
+        const h = it.tr.historico || [];
+        histEl.innerHTML = h.length ? h.map(x => `<div class="border-b border-slate-200 pb-1"><b>${x.data}</b> — [${x.status}] (${x.resp || 'N/I'}): ${x.causa || ''} ${x.obs || ''}</div>`).join('') : '<span class="text-slate-400">Nenhuma ação registrada ainda.</span>';
+        document.getElementById('na-modal-tratativa').classList.remove('hidden');
+      };
+
+      window.naFecharModalTratativa = function() {
+        document.getElementById('na-modal-tratativa').classList.add('hidden');
+      };
+
+      window.naSalvarTratativa = function() {
+        const key = document.getElementById('na-modal-key').value;
+        const status = document.getElementById('na-modal-status').value;
+        const resp = document.getElementById('na-modal-resp').value.trim();
+        const causa = document.getElementById('na-modal-causa').value;
+        const obs = document.getElementById('na-modal-obs').value.trim();
+
+        if (status === 'Resolvido' && (!causa || !obs)) {
+          alert('Para baixar a ocorrência como Resolvido, informe a Classificação da Causa e a Observação / Ação Realizada.');
+          return;
+        }
+        if (!naTratativas[key]) naTratativas[key] = { historico: [] };
+        naTratativas[key].status = status;
+        naTratativas[key].resp = resp;
+        naTratativas[key].causa = causa;
+        naTratativas[key].obs = obs;
+        naTratativas[key].historico = naTratativas[key].historico || [];
+        naTratativas[key].historico.unshift({ data: new Date().toLocaleString('pt-BR'), status, resp, causa, obs });
+        saveState();
+        window.naFecharModalTratativa();
+        window.naRenderAll();
+      };
+
+      window.naAbrirHistoricoImport = function() {
+        loadState();
+        const tbody = document.getElementById('na-imports-tbody');
+        tbody.innerHTML = naImports.length
+          ? naImports.map(i => `<tr><td class="px-3 py-2">${i.dataHora}</td><td class="px-3 py-2 font-semibold">${i.arquivo}</td><td class="px-3 py-2 text-center">${i.validos}</td><td class="px-3 py-2 text-center">${i.inconsist}</td><td class="px-3 py-2">${i.resultado}</td></tr>`).join('')
+          : '<tr><td colspan="5" class="px-3 py-4 text-center text-slate-400">Nenhum arquivo importado ainda.</td></tr>';
+        document.getElementById('na-modal-imports').classList.remove('hidden');
+      };
+
+      window.naExportarExcel = function() {
+        const items = aggregateItems(getFilteredRaw());
+        if (!items.length) { alert('Não há dados para exportar.'); return; }
+        const rows = items.map(it => ({
+          'Código Produto': it.cod,
+          'Descrição': it.desc,
+          'Rua': it.rua,
+          'Endereço': it.end,
+          'Qtd Prevista': it.prevTotal,
+          'Qtd Atendida': it.atendTotal,
+          'Dias Consecutivos sem Atendimento': it.diasConsec,
+          'Total de Ocorrências': it.ocorrenciasZero,
+          'Histórico de Datas (Zero)': Array.from(it.datesZero).sort().join(', '),
+          'Data Última Ocorrência': it.lastDate,
+          'Status Tratativa': it.tr.status,
+          'Responsável': it.tr.resp,
+          'Classificação da Causa': it.tr.causa,
+          'Observações / Ação': it.tr.obs
+        }));
+        const ws = XLSX.utils.json_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Nao_Atendidos_Estoque');
+        XLSX.writeFile(wb, `Relatorio_Nao_Atendidos_Controle_Estoque_${new Date().toISOString().slice(0,10)}.xlsx`);
+      };
+    })();
+  </script>
+
 </body>
 </html>
