@@ -1111,11 +1111,12 @@
           <i class="fas fa-shopping-cart text-amber-400"></i> Monitoramento Compra
         </h2>
         <div style="font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--mc-text-dim); margin-top:4px;">
-          REGRAS DE HORÁRIO (Alto: 50% às 19h12 e 50% às 20h12 | Baixo: 20h12 - Intervalo 23h)
+          Jantar: 22:50 às 00:00 • Sem produção no intervalo • 7h14 produtivas por colaborador
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2.5">
         <div class="mc-clock mr-2" id="mcSysClock">--:--</div>
+        <span id="mcPausaAtual" class="hidden text-xs font-bold text-amber-300">Jantar até 00:00</span>
         <button class="mc-btn mc-btn-tv" id="mcToggleModeBtn">📺 MODO TV (ROLAGEM)</button>
         <button class="mc-btn mc-btn-ghost" id="mcConfigBtn">⚙ Config Baixo</button>
         <button class="mc-btn mc-btn-ghost" id="mcClearBtn" title="Limpar Histórico de Hoje">🗑 Limpar Hoje</button>
@@ -1138,6 +1139,7 @@
         <div>
           <h3 class="mc-zone-title text-white">TOTAL GERAL DO MAPA</h3>
           <div class="mc-zone-sub">Soma consolidada do Alto e Baixo • <span id="mcUltimaAtualizacaoTxt">Atualizado agora</span></div>
+          <div class="mc-zone-sub" id="mcAvisoLeitura"></div>
         </div>
         <div style="text-align: right;">
           <div class="mc-real-val" id="mcTotalReal" style="color: var(--mc-amber);">--%</div>
@@ -1155,7 +1157,7 @@
             <div>
               <h3 class="mc-zone-title text-white">BAIXO</h3>
               <div class="mc-zone-sub" id="mcBaixoEnderecos">011, 012, 021, 022, 031, 032</div>
-              <div class="mc-zone-sub">Jornada: 20:12 às 05:00 (Pausa: 23h-00h)</div>
+              <div class="mc-zone-sub">100% da equipe: 20:36 às 05:00</div>
             </div>
             <div class="mc-status-badge" id="mcBaixoStatus">--</div>
           </div>
@@ -1163,7 +1165,7 @@
           <div class="flex justify-between items-end mt-2 pb-4" style="border-bottom: 1px solid var(--mc-line);">
             <div class="mc-real-val" id="mcBaixoReal">--%</div>
             <div class="text-right">
-              <div class="mc-meta-label">Meta Esperada</div>
+              <div class="mc-meta-label">Meta esperada agora</div>
               <div class="mc-meta-val" id="mcBaixoMeta">--%</div>
             </div>
           </div>
@@ -1187,7 +1189,7 @@
               <div class="mc-info-label" style="margin-top:4px;">Atendidos / Pedidos</div>
             </div>
             <div class="mc-info-card">
-              <div class="mc-info-label">Ritmo Atual</div>
+              <div class="mc-info-label">Ritmo médio da equipe</div>
               <div class="mc-info-val" id="mcBaixoRitmo">-- un/min</div>
               <div class="mc-info-label" style="margin-top:6px;">Ritmo em Caixas</div>
               <div class="mc-info-val" id="mcBaixoRitmoCx" style="font-size:14px;">-- cx/min</div>
@@ -1209,7 +1211,7 @@
             <div>
               <h3 class="mc-zone-title text-white">ALTO</h3>
               <div class="mc-zone-sub">Demais Endereços & Exceções</div>
-              <div class="mc-zone-sub">Jornada: 50% às 19:12 e 50% às 20:12 (Pausa: 23h-00h)</div>
+              <div class="mc-zone-sub">50%: 19:36 às 04:00 • 50%: 20:36 às 05:00</div>
             </div>
             <div class="mc-status-badge" id="mcAltoStatus">--</div>
           </div>
@@ -1217,7 +1219,7 @@
           <div class="flex justify-between items-end mt-2 pb-4" style="border-bottom: 1px solid var(--mc-line);">
             <div class="mc-real-val" id="mcAltoReal">--%</div>
             <div class="text-right">
-              <div class="mc-meta-label">Meta Esperada</div>
+              <div class="mc-meta-label">Meta esperada agora</div>
               <div class="mc-meta-val" id="mcAltoMeta">--%</div>
             </div>
           </div>
@@ -1241,7 +1243,7 @@
               <div class="mc-info-label" style="margin-top:4px;">Atendidos / Pedidos</div>
             </div>
             <div class="mc-info-card">
-              <div class="mc-info-label">Ritmo Atual</div>
+              <div class="mc-info-label">Ritmo médio da equipe</div>
               <div class="mc-info-val" id="mcAltoRitmo">-- un/min</div>
               <div class="mc-info-label" style="margin-top:6px;">Ritmo em Caixas</div>
               <div class="mc-info-val" id="mcAltoRitmoCx" style="font-size:14px;">-- cx/min</div>
@@ -2713,15 +2715,25 @@
     // =========================================================================
     // MÓDULO 4: MONITORAMENTO COMPRA (ALTO/BAIXO, RITMO, ETA & NUVEM PC/MOBILE)
     // =========================================================================
+    // Minutos da noite operacional: 24:00 = 00:00 e 29:00 = 05:00 do dia seguinte.
+    const MC_JANTAR = { inicio: 22 * 60 + 50, fim: 24 * 60 };
     const MC_SHIFTS = {
-      baixo: [
-        { start: 20 * 60 + 12, end: 29 * 60 + 0, breakStart: 23 * 60, breakEnd: 24 * 60 }
-      ],
+      baixo: [{ start: 20 * 60 + 36, end: 29 * 60, peso: 1 }],
       alto: [
-        { start: 19 * 60 + 12, end: 28 * 60 + 0, breakStart: 23 * 60, breakEnd: 24 * 60 },
-        { start: 20 * 60 + 12, end: 29 * 60 + 0, breakStart: 23 * 60, breakEnd: 24 * 60 }
+        { start: 19 * 60 + 36, end: 28 * 60, peso: 0.5 },
+        { start: 20 * 60 + 36, end: 29 * 60, peso: 0.5 }
       ]
     };
+
+    function mcEmJantar(minutos) {
+      return minutos >= MC_JANTAR.inicio && minutos < MC_JANTAR.fim;
+    }
+
+    function mcMinutosProdutivos(escala, ate) {
+      const limite = Math.min(escala.end, Math.max(escala.start, ate));
+      const pausa = Math.max(0, Math.min(limite, MC_JANTAR.fim) - Math.max(escala.start, MC_JANTAR.inicio));
+      return (limite - escala.start - pausa) * escala.peso;
+    }
 
     let mcHistoryData = [];
     let mcIsTvMode = false;
@@ -2789,59 +2801,65 @@
     }
 
     function mcCalculateShiftStats(shiftKey, currentMins) {
-      let shifts = MC_SHIFTS[shiftKey];
-      let totalElapsed = 0;
-      let totalProdAll = 0;
-
-      for (let s of shifts) {
-        let totalProd = (s.end - s.start) - (s.breakEnd - s.breakStart);
-        totalProdAll += totalProd;
-
-        let elapsed = 0;
-        if (currentMins >= s.start) {
-          let cappedMins = Math.min(currentMins, s.end);
-          elapsed = cappedMins - s.start;
-          if (cappedMins > s.breakStart && cappedMins < s.breakEnd) {
-            elapsed = s.breakStart - s.start;
-          } else if (cappedMins >= s.breakEnd) {
-            elapsed -= (s.breakEnd - s.breakStart);
-          }
-        }
-        totalElapsed += elapsed;
-      }
-
-      let avgElapsed = totalElapsed / shifts.length;
-      let avgTotal = totalProdAll / shifts.length;
-      let meta = totalProdAll > 0 ? (totalElapsed / totalProdAll) * 100 : 0;
-
-      return { elapsed: avgElapsed, meta: meta, totalProd: avgTotal };
+      const shifts = MC_SHIFTS[shiftKey];
+      const elapsed = shifts.reduce((n,s) => n + mcMinutosProdutivos(s,currentMins),0);
+      const totalProd = shifts.reduce((n,s) => n + mcMinutosProdutivos(s,s.end),0);
+      const ativos = mcEmJantar(currentMins) ? 0 : shifts.reduce((n,s) =>
+        n + (currentMins >= s.start && currentMins < s.end ? s.peso : 0),0);
+      return { elapsed, totalProd, ativos, meta: totalProd ? (elapsed / totalProd) * 100 : 0 };
     }
 
     function mcGetEtaClock(shiftKey, prodMinsNeeded) {
-      let shifts = MC_SHIFTS[shiftKey];
-      let avgStart = shifts.reduce((sum, s) => sum + s.start, 0) / shifts.length;
-      let avgEnd = shifts.reduce((sum, s) => sum + s.end, 0) / shifts.length;
-      let avgBreakStart = shifts.reduce((sum, s) => sum + s.breakStart, 0) / shifts.length;
-      let avgBreakEnd = shifts.reduce((sum, s) => sum + s.breakEnd, 0) / shifts.length;
-
-      let minsToBreak = avgBreakStart - avgStart;
-      let actualEndMins = avgStart + prodMinsNeeded;
-
-      if (prodMinsNeeded > minsToBreak) {
-        actualEndMins += (avgBreakEnd - avgBreakStart);
+      const shifts = MC_SHIFTS[shiftKey];
+      const pontos = [...new Set([MC_JANTAR.inicio, MC_JANTAR.fim, ...shifts.flatMap(s => [s.start,s.end])])].sort((a,b)=>a-b);
+      let restante = prodMinsNeeded;
+      for (let i=0; i<pontos.length-1; i++) {
+        const inicio = pontos[i], fim = pontos[i+1];
+        const peso = mcCalculateShiftStats(shiftKey,inicio).ativos;
+        if (!peso) continue;
+        const capacidade = (fim-inicio)*peso;
+        if (restante <= capacidade + 1e-8) {
+          const fimPrevisto = inicio + Math.min(capacidade,restante)/peso;
+          return {clock: mcMinToTimeStr(Math.ceil(fimPrevisto - 1e-8)), estouro:false};
+        }
+        restante -= capacidade;
       }
-
-      return {
-        clock: mcMinToTimeStr(actualEndMins),
-        estouro: actualEndMins > avgEnd,
-        estouroMins: actualEndMins > avgEnd ? actualEndMins - avgEnd : 0
-      };
+      return {clock:'Após 05:00', estouro:true};
     }
 
-    setInterval(() => {
+    // As posições do mapa são acumuladas e nunca são reduzidas pelo horário.
+    // Os avanços das leituras do jantar não entram no ritmo de produção.
+    function mcHistoricoProdutivo(registros) {
+      const campos = ['bxAte','alAte','bxAteCx','alAteCx'];
+      const producao = Object.create(null);
+      let anterior = null;
+      return registros.map(row => {
+        const pausa = mcEmJantar(mcGetSystemMinutes(new Date(row.timestamp)));
+        for (const campo of campos) {
+          const valor = Number(row[campo]) || 0;
+          const previo = Number(anterior?.[campo]) || 0;
+          if (!anterior) producao[campo] = valor;
+          else if (valor < previo) producao[campo] = Math.min(producao[campo],valor);
+          else if (!pausa) producao[campo] += valor - previo;
+        }
+        anterior = row;
+        return {...row, pausa, producao: {...producao}};
+      });
+    }
+
+    let mcUltimoMinuto = -1;
+    function mcAtualizarRelogio() {
+      const minutos = mcGetSystemMinutes(new Date());
       const clockEl = document.getElementById('mcSysClock');
-      if (clockEl) clockEl.textContent = mcMinToTimeStr(mcGetSystemMinutes(new Date()));
-    }, 1000);
+      if (clockEl) clockEl.textContent = mcMinToTimeStr(minutos);
+      const pausaEl = document.getElementById('mcPausaAtual');
+      if (pausaEl) pausaEl.classList.toggle('hidden', !mcEmJantar(minutos));
+      if (mcUltimoMinuto !== minutos) {
+        mcUltimoMinuto = minutos;
+        if (!document.getElementById('view-compra')?.classList.contains('hidden')) mcUpdateDashboard();
+      }
+    }
+    setInterval(mcAtualizarRelogio,1000);
 
     function mcLoadLocalHistory() {
       try {
@@ -2865,12 +2883,15 @@
 
     async function mcSaveEntry(data, sincronizar = true) {
       mcLoadLocalHistory();
-      // Evita duplicar exatamente o mesmo snapshot se reprocessado no mesmo minuto com valores idênticos
+      // Uma nova leitura pode alterar caixas ou itens sem alterar o total de unidades.
       const last = mcHistoryData[mcHistoryData.length - 1];
-      if (last && last.bxPed === data.bxPed && last.bxAte === data.bxAte && last.alPed === data.alPed && last.alAte === data.alAte && Math.abs(new Date(data.timestamp) - new Date(last.timestamp)) < 30000) {
-        return;
+      if (last && new Date(data.timestamp) - new Date(last.timestamp) < 30000 &&
+          Object.keys(data).every(k => k === 'timestamp' || data[k] === last[k]) &&
+          mcEmJantar(mcGetSystemMinutes(new Date(last.timestamp))) === mcEmJantar(mcGetSystemMinutes(new Date(data.timestamp)))) {
+        mcHistoryData[mcHistoryData.length - 1] = data;
+      } else {
+        mcHistoryData.push(data);
       }
-      mcHistoryData.push(data);
       localStorage.setItem('ressup:history:' + mcGetTodayKey(), JSON.stringify(mcHistoryData));
       if (sincronizar) {
         await mcSyncNuvem();
@@ -2895,10 +2916,10 @@
         if (!end) continue;
 
         const code = end.split('-').pop();
-        const p = parseNum(r['QTDE PEDIDA'] !== undefined ? r['QTDE PEDIDA'] : r['QTD']);
-        const a = parseNum(r['QTDE ATENDIDA']);
-        const pCx = parseNum(r['QTDE PEDIDA CX']);
-        const aCx = parseNum(r['QTDE ATENDIDA CX']);
+        const p = parseNum(r['QTDE PEDIDA'] ?? r['QTD PEDIDA'] ?? r['QTD']);
+        const a = parseNum(r['QTDE ATENDIDA'] ?? r['QTD ATENDIDA']);
+        const pCx = parseNum(r['QTDE PEDIDA CX'] ?? r['QTD PEDIDA CX']);
+        const aCx = parseNum(r['QTDE ATENDIDA CX'] ?? r['QTD ATENDIDA CX']);
         const item = r['ITEM'] !== undefined && r['ITEM'] !== '' ? parseNum(r['ITEM']) : 1;
         const itemAte = a > 0 ? item : 0;
 
@@ -2936,15 +2957,17 @@
       contentEl.classList.remove('hidden');
       contentEl.classList.add('flex');
 
-      const current = mcHistoryData[mcHistoryData.length - 1];
-      const previous = mcHistoryData.length > 1 ? mcHistoryData[mcHistoryData.length - 2] : null;
-      const first = mcHistoryData[0];
-
-      const now = new Date(current.timestamp);
-      const nowMins = mcGetSystemMinutes(now);
-
+      const historico = mcHistoricoProdutivo(mcHistoryData);
+      const current = historico[historico.length - 1];
+      const previous = historico.length > 1 ? historico[historico.length - 2] : null;
+      const leituraMins = mcGetSystemMinutes(new Date(current.timestamp));
+      const nowMins = mcGetSystemMinutes(new Date());
       const ultimaTxt = document.getElementById('mcUltimaAtualizacaoTxt');
-      if (ultimaTxt) ultimaTxt.textContent = `Última leitura às ${mcMinToTimeStr(nowMins)}`;
+      if (ultimaTxt) ultimaTxt.textContent = `Última leitura às ${mcMinToTimeStr(leituraMins)}`;
+      const aviso = document.getElementById('mcAvisoLeitura');
+      if (aviso) aviso.textContent = mcEmJantar(nowMins)
+        ? 'Totais da última planilha • Meta pausada e ritmo zero até 00:00.'
+        : current.pausa ? 'Última planilha importada no jantar.' : '';
 
       const totalPedidoMapa = current.bxPed + current.alPed;
       const totalAtendidoMapa = current.bxAte + current.alAte;
@@ -2963,6 +2986,7 @@
 
       function mcProcessZone(key, ped, ate, pedCx, ateCx, itensPed, itensAte, prevAte, uiPrefix) {
         const stats = mcCalculateShiftStats(key, nowMins);
+        const leitura = mcCalculateShiftStats(key, leituraMins);
         const realPct = ped > 0 ? (ate / ped) * 100 : 0;
 
         document.getElementById(uiPrefix + 'Real').textContent = mcPct(realPct);
@@ -2974,7 +2998,15 @@
         const diff = realPct - stats.meta;
         const badge = document.getElementById(uiPrefix + 'Status');
         badge.className = 'mc-status-badge';
-        if (diff >= 0) {
+        if (ped <= 0) {
+          badge.textContent = 'Sem demanda';
+        } else if (ate >= ped) {
+          badge.textContent = 'Concluído'; badge.classList.add('adiantado');
+        } else if (mcEmJantar(nowMins)) {
+          badge.textContent = 'Jantar'; badge.classList.add('atencao');
+        } else if (nowMins < MC_SHIFTS[key][0].start) {
+          badge.textContent = 'Aguardando início';
+        } else if (diff >= 0) {
           badge.textContent = '🟢 Adiantado'; badge.classList.add('adiantado');
         } else if (diff >= -2) {
           badge.textContent = '🟡 Atenção'; badge.classList.add('atencao');
@@ -2983,8 +3015,11 @@
         }
 
         const deltaEl = document.getElementById(uiPrefix + 'Delta');
-        if (previous) {
-          const prevPct = ped > 0 ? (prevAte / ped) * 100 : 0;
+        if (current.pausa) {
+          deltaEl.textContent = 'Leitura no jantar • fora do ritmo de produção';
+        } else if (previous) {
+          const prevPed = key === 'baixo' ? previous.bxPed : previous.alPed;
+          const prevPct = prevPed > 0 ? (prevAte / prevPed) * 100 : 0;
           const dVal = realPct - prevPct;
           const dTime = mcMinToTimeStr(mcGetSystemMinutes(new Date(previous.timestamp)));
           const sign = dVal >= 0 ? '▲ +' : '▼ ';
@@ -2993,26 +3028,34 @@
           deltaEl.textContent = 'Primeira importação do turno';
         }
 
-        const pace = stats.elapsed > 0 ? ate / stats.elapsed : 0;
-        const paceCx = stats.elapsed > 0 ? (ateCx || 0) / stats.elapsed : 0;
+        // Usa o tempo produtivo até a leitura, nunca o tempo de espera por nova planilha.
+        const campo = key === 'baixo' ? 'bxAte' : 'alAte';
+        const pace = leitura.elapsed > 0 ? current.producao[campo] / leitura.elapsed : 0;
+        const paceCx = leitura.elapsed > 0 ? current.producao[campo+'Cx'] / leitura.elapsed : 0;
+        const peso = stats.ativos || (mcEmJantar(nowMins) ? 0 : leitura.ativos);
+        const ritmoExibido = pace * peso;
+        const caixasExibidas = paceCx * peso;
         const paceEl = document.getElementById(uiPrefix + 'Ritmo');
         const paceCxEl = document.getElementById(uiPrefix + 'RitmoCx');
         const etaCard = document.getElementById(uiPrefix + 'EtaCard');
         const etaTime = document.getElementById(uiPrefix + 'Eta');
         const etaRisk = document.getElementById(uiPrefix + 'Risk');
 
-        paceEl.textContent = pace > 0 ? `${(Math.round(pace * 10) / 10).toLocaleString('pt-BR')} un/min` : '-- un/min';
-        paceCxEl.textContent = paceCx > 0 ? `${(Math.round(paceCx * 10) / 10).toLocaleString('pt-BR')} cx/min` : '-- cx/min';
+        const formatRitmo = (v, unidade) => (Math.round(v*10)/10).toLocaleString('pt-BR') + ' ' + unidade;
+        const parado = mcEmJantar(nowMins) || nowMins < MC_SHIFTS[key][0].start || nowMins >= 29*60;
+        paceEl.textContent = parado ? '0 un/min' : leitura.elapsed > 0 ? formatRitmo(ritmoExibido,'un/min') : '-- un/min';
+        paceCxEl.textContent = parado ? '0 cx/min' : leitura.elapsed > 0 ? formatRitmo(caixasExibidas,'cx/min') : '-- cx/min';
 
         if (pace > 0 && ate < ped) {
-          const minsNeededTotal = ped / pace;
+          const minsNeededTotal = leitura.elapsed + (ped - ate) / pace;
           const etaInfo = mcGetEtaClock(key, minsNeededTotal);
           etaTime.textContent = etaInfo.clock;
 
           if (etaInfo.estouro) {
-            badge.textContent = '⚠️ Risco Estouro'; badge.className = 'mc-status-badge atrasado';
+            if (!mcEmJantar(nowMins)) { badge.textContent = 'Risco de atraso'; badge.className = 'mc-status-badge atrasado'; }
             etaCard.classList.add('estouro');
-            etaRisk.innerHTML = `⚠️ Estouro de ${Math.round(etaInfo.estouroMins)} min`;
+            const falta = Math.max(0, Math.ceil(ped - ate - pace * (stats.totalProd - leitura.elapsed) - 1e-8));
+            etaRisk.textContent = 'Faltariam ' + mcNum(falta) + ' un. às 05:00';
           } else {
             etaCard.classList.remove('estouro');
             etaRisk.innerHTML = '';
@@ -3034,7 +3077,7 @@
       const tbody = document.querySelector('#mcHistTable tbody');
       tbody.innerHTML = '';
 
-      [...mcHistoryData].reverse().forEach((row, index, arr) => {
+      [...historico].reverse().forEach((row, index, arr) => {
         const nextOlder = arr[index + 1];
         const t = mcMinToTimeStr(mcGetSystemMinutes(new Date(row.timestamp)));
         const bxPct = row.bxPed ? (row.bxAte / row.bxPed) * 100 : 0;
@@ -3044,13 +3087,13 @@
         if (nextOlder) {
           const opB = nextOlder.bxPed ? (nextOlder.bxAte / nextOlder.bxPed) * 100 : 0;
           const opA = nextOlder.alPed ? (nextOlder.alAte / nextOlder.alPed) * 100 : 0;
-          bxDelta = '+' + mcPct(bxPct - opB);
-          alDelta = '+' + mcPct(alPct - opA);
+          bxDelta = row.pausa ? 'Pausa' : (bxPct >= opB ? '+' : '') + mcPct(bxPct - opB);
+          alDelta = row.pausa ? 'Pausa' : (alPct >= opA ? '+' : '') + mcPct(alPct - opA);
         }
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td class="font-bold text-amber-300">${t}</td>
+          <td class="font-bold text-amber-300">${t}${row.pausa ? " • Jantar" : ""}</td>
           <td>${mcPct(bxPct)}</td>
           <td style="color:#3ecf8e; font-weight:700;">${bxDelta}</td>
           <td>${mcPct(alPct)}</td>
