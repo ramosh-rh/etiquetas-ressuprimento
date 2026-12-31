@@ -1339,7 +1339,7 @@
           <p class="text-xs text-slate-500 mt-0.5">Altere os valores abaixo para simular o dimensionamento de equipe e o fechamento do turno.</p>
         </div>
         <div class="text-xs font-semibold text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg">
-          Capacidade por Operador: <span id="lblCapOperador" class="font-extrabold text-navy">175 acessos/turno</span>
+          Capacidade por operador: <span id="lblCapOperador" class="font-extrabold text-navy"></span>
         </div>
       </div>
 
@@ -1407,7 +1407,7 @@
           <input id="rngHcBaixo" type="range" min="1" max="30" step="1" value="9" class="w-full" />
           <div class="flex justify-between text-[11px] text-blue-500 mt-1">
             <span>1 op.</span>
-            <span>Níveis 01 a 03</span>
+            <span>Conforme Monitoramento</span>
             <span>30 op.</span>
           </div>
         </div>
@@ -1424,7 +1424,7 @@
           <input id="rngHcAlto" type="range" min="1" max="30" step="1" value="8" class="w-full accent-crimson" />
           <div class="flex justify-between text-[11px] text-red-500 mt-1">
             <span>1 op.</span>
-            <span>Níveis 04+</span>
+            <span>Demais níveis e exceções</span>
             <span>30 op.</span>
           </div>
         </div>
@@ -1557,11 +1557,11 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- PAINEL 2: EVOLUÇÃO DO MAPA & PROJEÇÃO DE FECHAMENTO (RITMO ATUAL)     -->
+    <!-- PAINEL 2: EVOLUÇÃO DO MAPA E PROJEÇÃO DE FECHAMENTO     -->
     <!-- ===================================================================== -->
     <div class="space-y-3">
       <div class="flex items-center justify-between px-1">
-        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Painel 2 de 2 — Evolução & Fechamento no Ritmo Atual</span>
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Painel 2 de 2 — Evolução pelas leituras de compra</span>
         <button onclick="exportarPainelPNG('panel2Export', 'evolucao_projecao_fechamento_mapa.png')" type="button" class="inline-flex items-center gap-2 bg-navy hover:bg-slate-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -1575,14 +1575,23 @@
         <!-- Cabeçalho Azul Marinho -->
         <div class="bg-navy text-white px-6 py-5">
           <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">
-            EVOLUÇÃO DO MAPA & PROJEÇÃO DE FECHAMENTO (RITMO ATUAL)
+            EVOLUÇÃO DO MAPA E PROJEÇÃO DE FECHAMENTO
           </h2>
           <p id="p2Subtitulo" class="text-xs sm:text-sm text-slate-200 mt-1 font-medium">
-            Quadro Atual: 17 Operadores (9 Baixo + 8 Alto) a 25 ac/h | Ritmo Atual: ~1.379 cx/h | Margem de Erro: 4%
+            Aguardando leitura
           </p>
         </div>
 
         <div class="p-6 space-y-6 bg-white">
+          <div class="p-4 border border-slate-200 rounded-xl bg-slate-50 text-sm">
+            <div class="flex flex-wrap gap-x-4 gap-y-1 items-baseline">
+              <strong class="text-navy">Ritmo da equipe</strong>
+              <span id="p2Ritmo" class="font-extrabold text-lg text-navy"></span>
+              <span id="p2Status" role="status"></span>
+              <span id="p2Variacao" class="text-slate-700 font-semibold"></span>
+            </div>
+            <div id="p2Aviso" class="text-slate-600 text-xs mt-1"></div>
+          </div>
           <!-- Grid de 2 Gráficos -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <!-- Gráfico 2A: Curva de Evolução -->
@@ -1631,7 +1640,7 @@
             <!-- Card Fechamento no Ritmo Atual -->
             <div class="rounded-xl border-2 border-crimson overflow-hidden bg-white flex flex-col">
               <div class="bg-crimson text-white text-center text-xs font-extrabold uppercase tracking-wider py-2 px-3">
-                FECHAMENTO NO RITMO ATUAL
+                FECHAMENTO PROJETADO
               </div>
               <div class="p-4 text-center flex-1 flex flex-col justify-center">
                 <div id="p2CardFechamentoPct" class="text-2xl sm:text-3xl font-extrabold text-crimson">
@@ -1649,7 +1658,7 @@
             <!-- Card Déficit se Não Reforçar -->
             <div class="rounded-xl border-2 border-amber-600 overflow-hidden bg-white flex flex-col">
               <div class="bg-amber-600 text-white text-center text-xs font-extrabold uppercase tracking-wider py-2 px-3">
-                DÉFICIT SE NÃO REFORÇAR
+                PENDÊNCIA PROJETADA
               </div>
               <div class="p-4 text-center flex-1 flex flex-col justify-center">
                 <div id="p2CardDeficitCaixas" class="text-2xl sm:text-3xl font-extrabold text-amber-600">
@@ -2840,14 +2849,19 @@
       if (mcUltimoMinuto !== minutos) {
         mcUltimoMinuto = minutos;
         if (!document.getElementById('view-compra')?.classList.contains('hidden')) mcUpdateDashboard();
+        if (!document.getElementById('view-planejamento')?.classList.contains('hidden')) planAtualizarDashboard(true);
       }
     }
     setInterval(mcAtualizarRelogio,1000);
+    window.addEventListener('storage', e => {
+      if (e.key === 'ressup:history:' + mcGetTodayKey()) mcUpdateDashboard();
+    });
 
     function mcLoadLocalHistory() {
       try {
         const raw = localStorage.getItem('ressup:history:' + mcGetTodayKey());
-        mcHistoryData = raw ? JSON.parse(raw) : [];
+        const lidas = raw ? JSON.parse(raw) : [];
+        mcHistoryData = Array.isArray(lidas) ? lidas : [];
       } catch (e) { mcHistoryData = []; }
     }
 
@@ -2887,6 +2901,7 @@
       const bList = new Set(mcGetBaixoList());
       const d = {
         timestamp: new Date().toISOString(),
+        mapaId: planChaveMapa(normRows),
         bxPed: 0, bxAte: 0, alPed: 0, alAte: 0,
         bxPedCx: 0, bxAteCx: 0, alPedCx: 0, alAteCx: 0,
         bxItensPed: 0, bxItensAte: 0, alItensPed: 0, alItensAte: 0
@@ -2925,6 +2940,7 @@
 
     function mcUpdateDashboard() {
       mcLoadLocalHistory();
+      if (!document.getElementById('view-planejamento')?.classList.contains('hidden')) planAtualizarDashboard(true);
       const emptyEl = document.getElementById('mcEmptyState');
       const contentEl = document.getElementById('mcTvContent');
       if (!emptyEl || !contentEl) return;
@@ -3097,6 +3113,9 @@
       try {
         const rows = await lerPlanilhaUnificada(file);
         processarRowsMonitoramentoCompra(rows, true);
+        if (!planMapData.total.unidades || (rows.some(r => r.MAPA && r.MOVIMENTO) && planMapData.mapaId !== planChaveMapa(rows))) {
+          processarPlanejamentoMapa(rows, file.name);
+        }
         showGlobalAlert("Posição do Monitoramento Compra atualizada e sincronizada entre PC e Mobile!", "sucesso");
       } catch (err) {
         showGlobalAlert("Erro ao importar planilha de Compra: " + err.message, "erro");
@@ -5855,11 +5874,10 @@
     // MÓDULO 5: PLANEJAMENTO & EVOLUÇÃO DO MAPA DE RESSUPRIMENTO
     // =========================================================================
     const PLAN_DEFAULT_DATA = {
-      dataMovimento: '14/12/2026',
-      nomeArquivo: 'Dados consolidados (14/12/2026)',
-      total: { unidades: 325621, acessos: 3795, caixas: 12326, caixasAtendidas: 2272, unidadesAtendidas: 59840 },
-      baixo: { unidades: 191478, acessos: 2248, caixas: 7349, caixasAtendidas: 1198, unidadesAtendidas: 31200 },
-      alto:  { unidades: 134143, acessos: 1547, caixas: 4977, caixasAtendidas: 1074, unidadesAtendidas: 28640 }
+      dataMovimento: '—', nomeArquivo: 'Aguardando ressuprimento',
+      total: { unidades: 0, acessos: 0, caixas: 0, caixasAtendidas: 0, unidadesAtendidas: 0 },
+      baixo: { unidades: 0, acessos: 0, caixas: 0, caixasAtendidas: 0, unidadesAtendidas: 0 },
+      alto:  { unidades: 0, acessos: 0, caixas: 0, caixasAtendidas: 0, unidadesAtendidas: 0 }
     };
 
     let planMapData = JSON.parse(JSON.stringify(PLAN_DEFAULT_DATA));
@@ -5870,8 +5888,7 @@
       hcBaixo: 9,
       hcAlto: 8,
       empilhadeiras: 2,
-      margemErro: 4,
-      horasTrabalhadas: 0
+      margemErro: 4
     };
 
     let planChartEfetivo = null;
@@ -5910,16 +5927,96 @@
       return match ? match[1] : str;
     }
 
-    function planIdentificarNivelEndereco(endereco) {
-      const str = String(endereco || '').trim();
-      if (!str) return 'baixo';
-      const partes = str.split('-');
-      const ultimoBloco = partes[partes.length - 1].trim();
-      const doisDigitos = parseInt(ultimoBloco.substring(0, 2), 10);
-      if (!isNaN(doisDigitos)) {
-        return doisDigitos >= 4 ? 'alto' : 'baixo';
+    // Leituras acumuladas: não somar mapas, não extrapolar a partir do quadro planejado.
+    function planChaveMapa(linhas) {
+      const mapas = new Set(), dias = new Set();
+      for (const r of linhas) {
+        if (r.MAPA != null && String(r.MAPA).trim()) mapas.add(String(r.MAPA).trim());
+        if (r.MOVIMENTO) dias.add(planFormatarDataExcel(r.MOVIMENTO));
       }
-      return 'baixo';
+      return JSON.stringify([[...dias].sort(), [...mapas].sort()]);
+    }
+    function planMinuto(t) {
+      const d = new Date(t);
+      return mcGetSystemMinutes(d) + d.getSeconds()/60 + d.getMilliseconds()/60000;
+    }
+    function planHora(t) {
+      const d = new Date(t);
+      return mcMinToTimeStr(mcGetSystemMinutes(d)) + ':' + String(d.getSeconds()).padStart(2,'0');
+    }
+    function planLeituras(base, historico, agora) {
+      const serie = [];
+      const ultimo = historico.slice().sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));
+      for (const r of ultimo) {
+        if (!Number.isFinite(Date.parse(r.timestamp)) || Date.parse(r.timestamp) > agora.getTime()+60000) continue;
+        const chaveValida = r.mapaId && r.mapaId !== '[[],[]]' && base.mapaId && base.mapaId !== '[[],[]]';
+        if (r.bxPed !== base.baixo.unidades || r.alPed !== base.alto.unidades ||
+            (chaveValida && r.mapaId !== base.mapaId) ||
+            (r.bxPedCx+r.alPedCx > 0 && base.total.caixas > 0 && r.bxPedCx+r.alPedCx !== base.total.caixas)) {
+          serie.length = 0;
+          continue;
+        }
+        const minuto = planMinuto(r.timestamp);
+        if (minuto < MC_SHIFTS.alto[0].start || minuto > MC_SHIFTS.baixo[0].end) continue;
+        serie.push({...r, minuto});
+      }
+      return serie;
+    }
+    function planRitmo(a,b) {
+      if (!a || !b || b.minuto <= a.minuto || mcEmJantar(b.minuto)) return null;
+      const taxa = {}, ganhos = {};
+      for (const [key,pre] of [['baixo','bx'],['alto','al']]) {
+        const tempo = mcCalculateShiftStats(key,b.minuto).elapsed - mcCalculateShiftStats(key,a.minuto).elapsed;
+        const delta = b[pre+'Ate'] - a[pre+'Ate'];
+        if (delta < 0 || (tempo <= 0 && delta > 0)) return null;
+        ganhos[key] = delta;
+        taxa[key] = tempo > 0 ? delta*60/tempo : null;
+      }
+      const minutos = b.minuto-a.minuto-Math.max(0,Math.min(b.minuto,MC_JANTAR.fim)-Math.max(a.minuto,MC_JANTAR.inicio));
+      if (minutos <= 0) return null;
+      const caixas = b.bxAteCx + b.alAteCx - a.bxAteCx - a.alAteCx;
+      return {unH:(ganhos.baixo+ganhos.alto)*60/minutos, cxH:caixas>=0 && b.bxPedCx+b.alPedCx>0 ? caixas*60/minutos:null,
+              taxa, minutos, inicio:planHora(a.timestamp), fim:planHora(b.timestamp)};
+    }
+    function planEvolucao(base, historico, agora) {
+      const serie = planLeituras(base, historico, agora);
+      const atual = serie.at(-1);
+      const hora = Math.max(planMinuto(agora), atual?.minuto || 0);
+      const pausa = mcEmJantar(hora), encerrado = hora >= 29*60;
+      const pct = (v,t) => t > 0 ? 100*v/t : 0;
+      const feitoB = atual ? atual.bxAte : base.baixo.unidadesAtendidas;
+      const feitoA = atual ? atual.alAte : base.alto.unidadesAtendidas;
+      const feito = feitoB + feitoA;
+      const pontos = serie.map(r=>({x:r.minuto,y:pct(r.bxAte+r.alAte,base.total.unidades)}));
+      let ritmo = null, anterior = null, corrigido = false;
+      for (let i=1; i<serie.length; i++) {
+        const a=serie[i-1], b=serie[i];
+        if (b.bxAte<a.bxAte || b.alAte<a.alAte) {
+          anterior=null; ritmo=null; corrigido=true; continue;
+        }
+        if (mcEmJantar(b.minuto)) continue;
+        const calc = planRitmo(a,b);
+        if (calc) { anterior=ritmo; ritmo=calc; corrigido=false; }
+      }
+      const proj = (nivel,valor) => {
+        const total=base[nivel].unidades;
+        if (valor>=total) return total;
+        const stats=mcCalculateShiftStats(nivel,hora);
+        const restante=stats.totalProd-stats.elapsed;
+        if (encerrado || restante<=0) return valor;
+        if (!ritmo || ritmo.taxa[nivel] == null) return null;
+        return Math.min(total,valor+ritmo.taxa[nivel]*restante/60);
+      };
+      const projB=atual ? proj('baixo',feitoB) : null,projA=atual ? proj('alto',feitoA) : null;
+      const temProjecao=Boolean(atual) && base.total.unidades>0 && projB!==null && projA!==null;
+      const projTotal=temProjecao?projB+projA:null;
+      const tendencia = !ritmo || !anterior ? '' : Math.round(ritmo.unH)>Math.round(anterior.unH) ? 'Acelerou' :
+        Math.round(ritmo.unH)<Math.round(anterior.unH) ? 'Desacelerou' : 'Estável';
+      return {serie,pontos,atual,hora,pausa,encerrado,ritmo,anterior,tendencia,corrigido,feito,feitoB,feitoA,temProjecao,
+        projUnBaixo:projB,projUnAlto:projA,projUnTotal:projTotal,
+        pctProjBaixo:projB===null?null:pct(projB,base.baixo.unidades),pctProjAlto:projA===null?null:pct(projA,base.alto.unidades),
+        pctProjTotal:temProjecao?pct(projTotal,base.total.unidades):null,pctAtualTotal:pct(feito,base.total.unidades),
+        unidadesPendentes:Math.max(0,base.total.unidades-feito),deficitUnidades:temProjecao?Math.max(0,base.total.unidades-projTotal):null};
     }
 
     function processarPlanejamentoMapa(normRes, fileName = 'Planilha de Ressuprimento') {
@@ -5928,16 +6025,18 @@
       const novoDados = {
         dataMovimento: '',
         nomeArquivo: fileName,
+        mapaId: planChaveMapa(normRes),
         total: { unidades: 0, acessos: 0, caixas: 0, caixasAtendidas: 0, unidadesAtendidas: 0 },
         baixo: { unidades: 0, acessos: 0, caixas: 0, caixasAtendidas: 0, unidadesAtendidas: 0 },
         alto:  { unidades: 0, acessos: 0, caixas: 0, caixasAtendidas: 0, unidadesAtendidas: 0 }
       };
 
       let linhasValidas = 0;
+      const listaBaixo = new Set(mcGetBaixoList());
 
       for (const row of normRes) {
         const mapaVal = String(row['MAPA'] || '').trim();
-        const enderecoVal = String(row['ENDERECO'] || row['ENDERECOS'] || '').trim();
+        const enderecoVal = String(row['ENDERECO'] || row['LOCALIZADOR'] || row['ENDERECOS'] || '').trim().toUpperCase();
 
         if (!mapaVal && !enderecoVal) continue;
         if (mapaVal.toLowerCase().includes('total') || enderecoVal.toLowerCase().includes('total')) continue;
@@ -5948,12 +6047,12 @@
           novoDados.dataMovimento = planFormatarDataExcel(row['MOVIMENTO']);
         }
 
-        const qtdePedida = parseNum(row['QTDE PEDIDA'] !== undefined ? row['QTDE PEDIDA'] : (row['QTD PEDIDA'] !== undefined ? row['QTD PEDIDA'] : row['UNIDADES']));
+        const qtdePedida = parseNum(row['QTDE PEDIDA'] !== undefined ? row['QTDE PEDIDA'] : (row['QTD PEDIDA'] !== undefined ? row['QTD PEDIDA'] : (row['QTD'] ?? row['UNIDADES'])));
         const qtdePedidaCx = parseNum(row['QTDE PEDIDA CX'] !== undefined ? row['QTDE PEDIDA CX'] : (row['QTD PEDIDA CX'] !== undefined ? row['QTD PEDIDA CX'] : (row['CAIXAS'] !== undefined ? row['CAIXAS'] : row['VOLS'])));
         const qtdeAtendida = parseNum(row['QTDE ATENDIDA'] !== undefined ? row['QTDE ATENDIDA'] : row['QTD ATENDIDA']);
         const qtdeAtendidaCx = parseNum(row['QTDE ATENDIDA CX'] !== undefined ? row['QTDE ATENDIDA CX'] : row['QTD ATENDIDA CX']);
 
-        const nivel = planIdentificarNivelEndereco(enderecoVal);
+        const nivel = listaBaixo.has(enderecoVal.split('-').pop()) && !mcIsForcedAlto(enderecoVal) ? 'baixo' : 'alto';
 
         novoDados.total.acessos += 1;
         novoDados.total.unidades += qtdePedida;
@@ -5980,8 +6079,6 @@
 
     function planCalcularMetricas() {
       const capPorOperador = planParams.ritmo * planParams.horasTurno;
-      const fatorEficiencia = Math.max(0, 1 - planParams.margemErro / 100);
-
       const metaOpBaixo = capPorOperador > 0 ? Math.ceil(planMapData.baixo.acessos / capPorOperador) : 0;
       const metaOpAlto = capPorOperador > 0 ? Math.ceil(planMapData.alto.acessos / capPorOperador) : 0;
       const metaOpTotal = metaOpBaixo + metaOpAlto;
@@ -6001,66 +6098,24 @@
       const metaCxhAlto = planParams.ritmo * propCxAlto;
       const metaCxTurnoAlto = capPorOperador * propCxAlto;
 
-      const cxhEquipeBaixo = planParams.hcBaixo * metaCxhBaixo * fatorEficiencia;
-      const cxhEquipeAlto = planParams.hcAlto * metaCxhAlto * fatorEficiencia;
-      const cxhEquipeTotal = cxhEquipeBaixo + cxhEquipeAlto;
-
-      // Cálculo unificado em UNIDADES + Ritmo Real Dinâmico
-      const horasTrab = Number(planParams.horasTrabalhadas) || 0;
-      const horasRestantes = Math.max(0, planParams.horasTurno - horasTrab);
-
-      const propUnBaixo = planMapData.baixo.acessos > 0 ? planMapData.baixo.unidades / planMapData.baixo.acessos : 0;
-      const propUnAlto = planMapData.alto.acessos > 0 ? planMapData.alto.unidades / planMapData.alto.acessos : 0;
-
-      let projUnBaixo, projUnAlto;
-      if (horasTrab > 0 && planMapData.total.unidadesAtendidas > 0) {
-        const ritmoRealBaixoUnH = (planMapData.baixo.unidadesAtendidas / horasTrab) * fatorEficiencia;
-        const ritmoRealAltoUnH = (planMapData.alto.unidadesAtendidas / horasTrab) * fatorEficiencia;
-        projUnBaixo = Math.min(planMapData.baixo.unidades, planMapData.baixo.unidadesAtendidas + ritmoRealBaixoUnH * horasRestantes);
-        projUnAlto = Math.min(planMapData.alto.unidades, planMapData.alto.unidadesAtendidas + ritmoRealAltoUnH * horasRestantes);
-      } else {
-        const unEquipeBaixoH = planParams.hcBaixo * planParams.ritmo * propUnBaixo * fatorEficiencia;
-        const unEquipeAltoH = planParams.hcAlto * planParams.ritmo * propUnAlto * fatorEficiencia;
-        projUnBaixo = Math.min(planMapData.baixo.unidades, unEquipeBaixoH * planParams.horasTurno);
-        projUnAlto = Math.min(planMapData.alto.unidades, unEquipeAltoH * planParams.horasTurno);
-      }
-      const projUnTotal = projUnBaixo + projUnAlto;
-
-      const pctProjBaixo = planMapData.baixo.unidades > 0 ? (projUnBaixo / planMapData.baixo.unidades) * 100 : 0;
-      const pctProjAlto = planMapData.alto.unidades > 0 ? (projUnAlto / planMapData.alto.unidades) * 100 : 0;
-      const pctProjTotal = planMapData.total.unidades > 0 ? (projUnTotal / planMapData.total.unidades) * 100 : 0;
-
-      const projCxBaixo = Math.min(planMapData.baixo.caixas, planMapData.baixo.caixas * (pctProjBaixo / 100));
-      const projCxAlto = Math.min(planMapData.alto.caixas, planMapData.alto.caixas * (pctProjAlto / 100));
-      const projCxTotal = projCxBaixo + projCxAlto;
-
-      const pctAtualTotal = planMapData.total.unidades > 0 ? (planMapData.total.unidadesAtendidas / planMapData.total.unidades) * 100 : 0;
-      const unidadesPendentes = Math.max(0, planMapData.total.unidades - planMapData.total.unidadesAtendidas);
-      const caixasPendentes = Math.max(0, planMapData.total.caixas - planMapData.total.caixasAtendidas);
-
-      const deficitCaixas = Math.max(0, planMapData.total.caixas - projCxTotal);
-      const deficitUnidades = Math.max(0, planMapData.total.unidades - projUnTotal);
-      const propCxGeral = planMapData.total.acessos > 0 ? planMapData.total.caixas / planMapData.total.acessos : 3.25;
-      const deficitAcessos = propCxGeral > 0 ? Math.round(deficitCaixas / propCxGeral) : 0;
-
+      mcLoadLocalHistory();
+      const live = planEvolucao(planMapData,mcHistoryData,new Date());
       return {
         capPorOperador, metaOpBaixo, metaOpAlto, metaOpTotal, atualOpTotal,
         diffBaixo, diffAlto, diffTotal, propCxBaixo, propCxAlto,
         metaCxhBaixo, metaCxTurnoBaixo, metaCxhAlto, metaCxTurnoAlto,
-        cxhEquipeTotal, projCxBaixo, projCxAlto, projCxTotal,
-        projUnBaixo, projUnAlto, projUnTotal,
-        pctProjBaixo, pctProjAlto, pctProjTotal, pctAtualTotal,
-        unidadesPendentes, caixasPendentes, deficitCaixas, deficitUnidades, deficitAcessos
+        live, ...live
       };
     }
 
-    function planAtualizarDashboard() {
+    function planAtualizarDashboard(apenasEvolucao=false) {
       const m = planCalcularMetricas();
 
       document.getElementById('badgeDataMovimento').textContent = `Movimento: ${planMapData.dataMovimento}`;
       document.getElementById('subtituloArquivo').textContent =
         `Base: ${planMapData.nomeArquivo} (${planFmtInt(planMapData.total.unidades)} unid. | ${planFmtInt(planMapData.total.acessos)} acessos | ${planFmtInt(planMapData.total.caixas)} caixas)`;
-      document.getElementById('lblCapOperador').textContent = `${planFmtInt(m.capPorOperador)} acessos/turno`;
+      const capacidadeLiquida = m.capPorOperador * (1 - planParams.margemErro/100);
+      document.getElementById('lblCapOperador').textContent = planFmtInt(m.capPorOperador)+' acessos/turno • '+planFmtDec(capacidadeLiquida,1)+' após perdas';
 
       // Painel 1
       document.getElementById('p1Subtitulo').textContent =
@@ -6083,40 +6138,45 @@
       document.getElementById('p1CardEmpilhadeiras').textContent =
         `${planParams.empilhadeiras} ${planParams.empilhadeiras === 1 ? 'Máquina' : 'Máquinas'}`;
 
-      // Painel 2
-      document.getElementById('p2Subtitulo').textContent =
-        `Quadro Atual: ${m.atualOpTotal} Operadores (${planParams.hcBaixo} Baixo + ${planParams.hcAlto} Alto) a ${planParams.ritmo} ac/h | Ritmo Atual: ~${planFmtInt(m.cxhEquipeTotal)} cx/h | Margem de Erro: ${planParams.margemErro}%`;
-
-      document.getElementById('p2TituloGrafico1').textContent =
-        `1. Curva de Evolução ao Longo das ${planFmtDec(planParams.horasTurno, planParams.horasTurno % 1 === 0 ? 0 : 1)} Horas`;
-      document.getElementById('p2TituloGrafico2').textContent =
-        `2. Onde Vai Fechar Cada Setor (${planFmtDec(planParams.horasTurno, planParams.horasTurno % 1 === 0 ? 0 : 1)}h)`;
-
-      document.getElementById('p2CardAtualPct').textContent = `${planFmtDec(m.pctAtualTotal, 1)}% Atendido`;
-      document.getElementById('p2CardAtualFeitas').textContent = `${planFmtInt(planMapData.total.unidadesAtendidas)} unidades atendidas`;
-      document.getElementById('p2CardAtualPendentes').textContent = `${planFmtInt(m.unidadesPendentes)} unidades pendentes`;
-
-      document.getElementById('p2CardFechamentoPct').textContent =
-        `${planFmtDec(m.pctProjTotal, 1)}% (~${planFmtInt(m.projUnTotal)} un.)`;
-      document.getElementById('p2CardFechamentoBaixo').textContent =
-        `Baixo: ${planFmtDec(m.pctProjBaixo, 1)}% (~${planFmtInt(m.projUnBaixo)} un.)`;
-      document.getElementById('p2CardFechamentoAlto').textContent =
-        `Alto: ${planFmtDec(m.pctProjAlto, 1)}% (~${planFmtInt(m.projUnAlto)} un.)`;
-
-      document.getElementById('p2CardDeficitCaixas').textContent =
-        m.deficitUnidades > 0 ? `-${planFmtInt(m.deficitUnidades)} Unidades` : '0 Unidades (100% Coberto)';
-      document.getElementById('p2CardDeficitAcessos').textContent =
-        m.deficitCaixas > 0 ? `Faltam ~${planFmtInt(m.deficitAcessos)} acessos no mapa` : 'Meta de atendimento atingida';
-
-      const txtReforcoBaixo = m.diffBaixo > 0 ? `+${m.diffBaixo} Baixo` : 'Baixo OK';
-      const txtReforcoAlto = m.diffAlto > 0 ? `+${m.diffAlto} Alto` : 'Alto OK';
-      document.getElementById('p2CardDeficitReforco').textContent =
-        (m.diffBaixo > 0 || m.diffAlto > 0)
-          ? `Necessário ${txtReforcoBaixo} e ${txtReforcoAlto}`
-          : 'Quadro atual suficiente para 100%';
-
-      planRenderCharts(m);
+      const live = m.live;
+      const ritmo = live.ritmo;
+      const status = !live.atual ? 'Aguardando leituras' : live.pausa ? 'Jantar até 00:00' : live.encerrado ? 'Turno encerrado' :
+        live.corrigido ? 'Ajuste de saldo' : live.tendencia || (ritmo ? 'Ritmo medido' : 'Aguardando leituras');
+      const leitura = live.atual ? planHora(live.atual.timestamp) + ' • ' + live.serie.length + ' leitura(s)' : 'Sem leitura compatível neste turno';
+      const diferenca = live.anterior && ritmo ? Math.round(ritmo.unH)-Math.round(live.anterior.unH) : null;
+      const taxa = n=> n==null ? '—' : planFmtInt(n)+' un/h';
+      const fmtProj = (pct,un) => pct==null ? '—' : planFmtDec(pct,1)+'% (~'+planFmtInt(un)+' un.)';
+      const pend = live.ritmo && !live.pausa && !live.encerrado;
+      const aviso = !planMapData.total.unidades ? 'Importe o ressuprimento para iniciar o acompanhamento.' :
+        !live.atual ? 'Confira o mapa e o turno da planilha importada no Monitoramento Compra.' :
+        live.corrigido ? 'A quantidade atendida diminuiu. A próxima leitura servirá para recalcular o ritmo.' :
+        live.pausa ? 'A posição do mapa continua atualizada. O jantar não entra no ritmo.' + (ritmo?' Projeção pelo último intervalo produtivo.':' Aguardando nova leitura.') :
+        live.encerrado ? 'Posição da última leitura disponível. Fim do turno às 05:00.' :
+        !ritmo ? 'Aguardando outra leitura do mesmo mapa fora do jantar para medir o ritmo.' :
+        'Intervalo: '+ritmo.inicio+' a '+ritmo.fim+' • '+planFmtDec(ritmo.minutos)+' min produtivos • '+(ritmo.cxH===null?'Sem dados de caixas':planFmtInt(ritmo.cxH)+' cx/h')+
+        (live.temProjecao?'':' • Aguardando leitura com tempo produtivo nos dois níveis.');
+      document.getElementById('p2Subtitulo').textContent = 'Última leitura: '+leitura+' • Fim previsto do turno: 05:00';
+      document.getElementById('p2Status').textContent = status;
+      document.getElementById('p2Status').className = 'font-extrabold '+(status==='Acelerou'?'text-emerald-700':status==='Desacelerou'?'text-red-700':'text-blue-900');
+      document.getElementById('p2Ritmo').textContent = live.pausa ? 'Pausa' : live.encerrado ? 'Encerrado' : taxa(ritmo?.unH);
+      document.getElementById('p2Variacao').textContent = pend && diferenca!==null ? (diferenca>0?'+':'')+planFmtInt(diferenca)+' un/h vs. intervalo anterior' : '';
+      document.getElementById('p2Aviso').textContent = aviso;
+      document.getElementById('p2TituloGrafico1').textContent = '1. Atendimento por horário de leitura';
+      document.getElementById('p2TituloGrafico2').textContent = '2. Fechamento estimado às 05:00';
+      document.getElementById('p2CardAtualPct').textContent = planMapData.total.unidades ? planFmtDec(live.pctAtualTotal,1)+'% Atendido' : '—';
+      document.getElementById('p2CardAtualFeitas').textContent = planFmtInt(live.feito)+' unidades atendidas';
+      document.getElementById('p2CardAtualPendentes').textContent = planFmtInt(live.unidadesPendentes)+' unidades pendentes';
+      document.getElementById('p2CardFechamentoPct').textContent = fmtProj(live.pctProjTotal,live.projUnTotal);
+      document.getElementById('p2CardFechamentoBaixo').textContent = 'Baixo: '+fmtProj(live.pctProjBaixo,live.projUnBaixo);
+      document.getElementById('p2CardFechamentoAlto').textContent = 'Alto: '+fmtProj(live.pctProjAlto,live.projUnAlto);
+      document.getElementById('p2CardDeficitCaixas').textContent = live.temProjecao ? planFmtInt(live.deficitUnidades)+' un.' : '—';
+      document.getElementById('p2CardDeficitAcessos').textContent = live.temProjecao ? (live.deficitUnidades > 0 ? 'Pendentes ao fim do turno' : '100% do mapa coberto') : 'Aguardando projeção';
+      document.getElementById('p2CardDeficitReforco').textContent = pend ? 'Baixo: '+taxa(ritmo.taxa.baixo)+' • Alto: '+taxa(ritmo.taxa.alto) : '';
       planAtualizarTextoWhatsapp(m);
+      if (!document.getElementById('view-planejamento').classList.contains('hidden')) {
+        if (typeof Chart !== 'undefined') planRenderCharts(m, apenasEvolucao);
+        else document.getElementById('p2Aviso').textContent += ' Gráficos indisponíveis. Verifique a conexão e recarregue a página.';
+      }
     }
 
     function planAtualizarTextoWhatsapp(m) {
@@ -6124,26 +6184,30 @@
       const sinalAlto = m.diffAlto > 0 ? ` (+${m.diffAlto})` : '';
       const sinalTotal = m.diffTotal > 0 ? ` (+${m.diffTotal})` : '';
 
+      const live = m.live;
       const texto = [
         `📊 *PLANEJAMENTO & EVOLUÇÃO DO MAPA — ${planMapData.dataMovimento}*`,
         ``,
         `📦 *Volume Total:* ${planFmtInt(planMapData.total.unidades)} unid. | ${planFmtInt(planMapData.total.acessos)} acessos | ${planFmtInt(planMapData.total.caixas)} vols.`,
-        `✅ *Atendido Agora:* ${planFmtInt(planMapData.total.unidadesAtendidas)} unid. (${planFmtDec(m.pctAtualTotal, 1)}%) | Pendente: ${planFmtInt(m.unidadesPendentes)} unid.`,
+        `✅ *Atendido Agora:* ${planFmtInt(live.feito)} unid. (${planFmtDec(m.pctAtualTotal, 1)}%) | Pendente: ${planFmtInt(m.unidadesPendentes)} unid.`,
         ``,
         `🎯 *Meta para 100% do Mapa (${planFmtDec(planParams.horasTurno, planParams.horasTurno % 1 === 0 ? 0 : 1)}h a ${planParams.ritmo} ac/h):*`,
         `• *Nível Baixo (Picking):* ${m.metaOpBaixo} operadores${sinalBaixo} — Meta: ${planFmtDec(m.metaCxhBaixo, 1)} cx/h`,
         `• *Nível Alto (Selecionadoras):* ${m.metaOpAlto} operadores${sinalAlto} — Meta: ${planFmtDec(m.metaCxhAlto, 1)} cx/h`,
         `• *Total Produção:* ${m.metaOpTotal} operadores${sinalTotal} (+ ${planParams.empilhadeiras} empilhadeiras de apoio)`,
         ``,
-        `📉 *Projeção no Quadro Atual (${m.atualOpTotal} op.):* ${planFmtDec(m.pctProjTotal, 1)}% (~${planFmtInt(m.projUnTotal)} unid.) | Déficit: -${planFmtInt(m.deficitUnidades)} unid.`
+        `Última leitura: ${live.atual ? planHora(live.atual.timestamp) : 'sem leitura do turno'} • ${document.getElementById('p2Status').textContent}`,
+        `Ritmo: ${document.getElementById('p2Ritmo').textContent} ${document.getElementById('p2Variacao').textContent}`,
+        live.temProjecao ? `Fechamento às 05:00: ${planFmtDec(m.pctProjTotal, 1)}% (~${planFmtInt(m.projUnTotal)} unid.) | Pendentes: ${planFmtInt(m.deficitUnidades)} unid.` : 'Sem projeção: aguardando leituras comparáveis.'
       ].join('\n');
 
       document.getElementById('whatsappPreview').value = texto;
     }
 
-    function planRenderCharts(m) {
+    function planRenderCharts(m, apenasEvolucao=false) {
       const dlPlugin = window.ChartDataLabels ? [window.ChartDataLabels] : [];
 
+      if (!apenasEvolucao) {
       // Gráfico 1A: Efetivo Necessário
       const ctx1A = document.getElementById('chartEfetivo').getContext('2d');
       const maxBar1A = Math.max(m.metaOpTotal, m.atualOpTotal, 10) + 5;
@@ -6251,108 +6315,45 @@
         }
       });
 
-      // Gráfico 2A: Curva de Evolução ao Longo do Turno
-      const ctx2A = document.getElementById('chartEvolucao').getContext('2d');
-      const totalHorasInt = Math.max(1, Math.ceil(planParams.horasTurno));
-      const labelsHoras = [];
-      const serieIdeal = [];
-      const serieAtual = [];
-
-      const ritmoAtualPctHora = planParams.horasTurno > 0 ? m.pctProjTotal / planParams.horasTurno : 0;
-      const horaAtualEquiv = ritmoAtualPctHora > 0
-        ? Math.min(planParams.horasTurno, m.pctAtualTotal / ritmoAtualPctHora)
-        : 0;
-
-      for (let h = 0; h <= totalHorasInt; h++) {
-        labelsHoras.push(`${h}h`);
-        const frac = Math.min(1, h / planParams.horasTurno);
-        serieIdeal.push(Number((100 * frac).toFixed(1)));
-        serieAtual.push(Number((m.pctProjTotal * frac).toFixed(1)));
       }
-
-      const pontoAgora = [{ x: Number(horaAtualEquiv.toFixed(2)), y: Number(m.pctAtualTotal.toFixed(1)) }];
-
-      if (planChartEvolucao) planChartEvolucao.destroy();
-      planChartEvolucao = new Chart(ctx2A, {
-        type: 'line',
-        plugins: dlPlugin,
-        data: {
-          labels: labelsHoras,
-          datasets: [
-            {
-              label: `Ritmo Ideal Meta (100% — ${m.metaOpTotal} op.)`,
-              data: serieIdeal,
-              borderColor: '#16A34A', backgroundColor: '#16A34A',
-              borderWidth: 2.8, borderDash: [7, 5], pointRadius: 0, tension: 0,
-              datalabels: { display: false }
-            },
-            {
-              label: `Projeção Ritmo Atual (${planFmtDec(m.pctProjTotal, 1)}% — ${m.atualOpTotal} op.)`,
-              data: serieAtual,
-              borderColor: '#DC2626', backgroundColor: '#DC2626',
-              borderWidth: 3, pointRadius: 4.5, pointBackgroundColor: '#DC2626', tension: 0,
-              datalabels: {
-                display: (ctx) => ctx.dataIndex === serieAtual.length - 1,
-                align: 'top', anchor: 'end', offset: 6,
-                backgroundColor: '#FEF2F2', borderColor: '#DC2626', borderWidth: 1, borderRadius: 6,
-                padding: { top: 4, bottom: 4, left: 6, right: 6 },
-                color: '#DC2626', font: { weight: 'bold', size: 10.5 },
-                formatter: () =>
-                  `FECHAMENTO: ${planFmtDec(m.pctProjTotal, 1)}%\n(~${planFmtInt(m.projUnTotal)} un. | Faltam ${planFmtInt(m.deficitUnidades)})`
-              }
-            },
-            {
-              type: 'scatter',
-              label: `Agora (${planFmtDec(m.pctAtualTotal, 1)}%)`,
-              data: pontoAgora,
-              backgroundColor: '#1D4ED8', borderColor: '#FFFFFF', borderWidth: 2, pointRadius: 7,
-              datalabels: {
-                display: true, align: 'bottom', anchor: 'start', offset: 8,
-                backgroundColor: '#EFF6FF', borderColor: '#1D4ED8', borderWidth: 1, borderRadius: 6,
-                padding: { top: 4, bottom: 4, left: 6, right: 6 },
-                color: '#1D4ED8', font: { weight: 'bold', size: 10.5 },
-                formatter: () =>
-                  `AGORA: ${planFmtDec(m.pctAtualTotal, 1)}%\n(${planFmtInt(planMapData.total.unidadesAtendidas)} un. atendidas)`
-              }
-            }
-          ]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          animation: { duration: 250 },
-          plugins: {
-            legend: {
-              position: 'top', align: 'start',
-              labels: { boxWidth: 14, font: { size: 11, weight: '600' }, color: '#1E293B', filter: (item) => !item.text.startsWith('Agora') }
-            }
-          },
-          scales: {
-            y: {
-              beginAtZero: true, max: 112,
-              title: { display: true, text: '% de Atendimento do Mapa', font: { size: 11, weight: '600' }, color: '#475569' },
-              grid: { color: '#E2E8F0', borderDash: [3, 3] },
-              ticks: { stepSize: 20, callback: (v) => (v <= 100 ? v : ''), font: { size: 11, weight: '600' }, color: '#475569' }
-            },
-            x: {
-              type: 'linear', min: 0, max: totalHorasInt,
-              title: { display: true, text: 'Horas Trabalhadas no Turno', font: { size: 11, weight: '600' }, color: '#475569' },
-              grid: { color: '#E2E8F0', borderDash: [3, 3] },
-              ticks: { stepSize: 1, callback: (v) => `${v}h`, font: { size: 11, weight: '600' }, color: '#475569' }
-            }
+      // Horário real no eixo X; o gráfico não cria leituras intermediárias.
+      const ctx2A = document.getElementById('chartEvolucao').getContext('2d');
+      const live = m.live;
+      const fim = 29*60;
+      const curva = live.pontos;
+      const projecao = [];
+      if (live.temProjecao && live.atual && !live.encerrado) {
+        const inicio = live.hora;
+        projecao.push({x:inicio,y:live.pctAtualTotal});
+        const futuro = [MC_JANTAR.inicio,MC_JANTAR.fim,28*60,fim].filter(t=>t>inicio);
+        for (const t of futuro) {
+          let estimado = 0;
+          for (const [nivel, feito] of [['baixo',live.feitoB],['alto',live.feitoA]]) {
+            const min = mcCalculateShiftStats(nivel,t).elapsed-mcCalculateShiftStats(nivel,inicio).elapsed;
+            estimado += Math.min(planMapData[nivel].unidades, feito + min*(live.ritmo?.taxa[nivel]||0)/60);
           }
+          projecao.push({x:t,y:100*estimado/planMapData.total.unidades});
         }
+      }
+      if (planChartEvolucao) planChartEvolucao.destroy();
+      planChartEvolucao = new Chart(ctx2A,{
+        type:'line',
+        data:{datasets:[
+          {label:'Atendimento real', data:curva, borderColor:'#1D4ED8', backgroundColor:'#1D4ED8', borderWidth:3,pointRadius:4,pointHoverRadius:6,tension:0},
+          {label:'Projeção', data:projecao, borderColor:'#DC2626', backgroundColor:'#DC2626', borderWidth:2, borderDash:[6,4],pointRadius:0},
+          {label:'Meta 99%',data:[{x:1176,y:99},{x:fim,y:99}],borderColor:'#16A34A',backgroundColor:'#16A34A',borderDash:[3,4],pointRadius:0,borderWidth:1.5}
+        ]},
+        options:{responsive:true,maintainAspectRatio:false,animation:false,
+          plugins:{legend:{labels:{boxWidth:14,font:{size:11},filter:item=>item.datasetIndex!==1||projecao.length>0}},
+          tooltip:{callbacks:{title:items=>mcMinToTimeStr(items[0].parsed.x),label:c=>c.dataset.label+': '+planFmtDec(c.parsed.y,1)+'%'}}},
+          scales:{x:{type:'linear',min:1176,max:fim,ticks:{stepSize:60,callback:v=>mcMinToTimeStr(v),maxRotation:0,autoSkip:true,font:{size:10}}},
+            y:{min:0,suggestedMax:100,ticks:{stepSize:20,callback:v=>v+'%',font:{size:10}}}}}
       });
 
       // Gráfico 2B: Onde Vai Fechar Cada Setor
       const ctx2B = document.getElementById('chartSetores').getContext('2d');
-      const projValores = [
-        Number(m.pctProjBaixo.toFixed(1)),
-        Number(m.pctProjAlto.toFixed(1)),
-        Number(m.pctProjTotal.toFixed(1))
-      ];
-      const rupturaValores = projValores.map((v) => Number(Math.max(0, 100 - v).toFixed(1)));
-
+      const projValores = [m.pctProjBaixo,m.pctProjAlto,m.pctProjTotal];
+      const rupturaValores = projValores.map(v=>v==null?null:Math.max(0,100-v));
       if (planChartSetores) planChartSetores.destroy();
       planChartSetores = new Chart(ctx2B, {
         type: 'bar',
@@ -6373,7 +6374,7 @@
               datalabels: {
                 anchor: 'center', align: 'center', color: '#FFFFFF',
                 font: { weight: 'extrabold', size: 12.5 },
-                formatter: (val) => `${planFmtDec(val, 1)}%`
+                formatter: (val) => val===null ? '' : `${planFmtDec(val, 1)}%`
               }
             },
             {
@@ -6506,7 +6507,6 @@
       document.getElementById('rngEmpilhadeiras').value = 2;
       document.getElementById('numMargem').value = 4;
       document.getElementById('rngMargem').value = 4;
-      planParams.horasTrabalhadas = 0;
 
       if (Array.isArray(ressuprimentoGlobal) && ressuprimentoGlobal.length > 0) {
         processarPlanejamentoMapa(ressuprimentoGlobal, document.getElementById('saved-info-ressup')?.textContent || 'Base Ativa');
