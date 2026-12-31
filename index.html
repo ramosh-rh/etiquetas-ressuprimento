@@ -1702,7 +1702,7 @@
   <!-- ===================================================================== -->
   
   <!-- ===================================================================== -->
-  <!-- ABA: GESTÃO DE PRODUTOS NÃO ATENDIDOS (ÚNICA IMPORTAÇÃO MENSAL)       -->
+  <!-- ABA: GESTÃO DE PRODUTOS NÃO ATENDIDOS -->
   <!-- ===================================================================== -->
   <div id="view-naoatendidos" class="hidden flex-1 bg-slate-50 pb-12">
     <div class="max-w-7xl mx-auto px-4 py-6 space-y-6">
@@ -1710,20 +1710,18 @@
       <!-- Cabeçalho da Aba -->
       <div class="bg-gradient-to-r from-blue-900 via-blue-800 to-rose-700 rounded-xl shadow-md p-6 text-white flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
-          <div class="inline-flex items-center gap-2 bg-white/15 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-2">
-            <i class="fas fa-shield-alt"></i> Fonte Única de Importação Mensal
-          </div>
           <h2 class="text-2xl font-extrabold flex items-center gap-2.5">
             <i class="fas fa-exclamation-triangle text-amber-300"></i>
             Gestão de Produtos Não Atendidos
           </h2>
           <p class="text-blue-100 text-sm mt-1">
-            Monitoramento de ocorrências zero, dias consecutivos sem atendimento, recorrência por rua/endereço e tratativa integrada com o Controle de Estoque.
+            Recorrência, impacto no mapa e tratativas do Controle de Estoque.
           </p>
         </div>
         <div class="flex flex-wrap gap-2">
+          <button onclick="window.naExportarPDF()" class="bg-white text-blue-900 font-bold px-4 py-2.5 rounded-lg text-sm"><i class="fas fa-file-pdf"></i> Relatório PDF</button>
           <button onclick="window.naExportarExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-lg shadow transition flex items-center gap-2 text-sm">
-            <i class="fas fa-file-excel"></i> Exportar Controle de Estoque (.xlsx)
+            <i class="fas fa-file-excel"></i> Exportar Excel
           </button>
           <button onclick="window.naAbrirHistoricoImport()" class="bg-white/15 hover:bg-white/25 text-white font-bold px-4 py-2.5 rounded-lg border border-white/25 transition flex items-center gap-2 text-sm">
             <i class="fas fa-history"></i> Histórico de Importações
@@ -1737,14 +1735,14 @@
           <div>
             <h3 class="text-base font-bold text-blue-900 flex items-center gap-2">
               <i class="fas fa-cloud-upload-alt text-rose-600"></i>
-              Importação do Arquivo de Ressuprimento Mensal (Exclusiva desta aba)
+              Ressuprimento diário ou mensal
             </h3>
             <p class="text-xs text-slate-500 mt-0.5">
-              Validação automática de colunas, detecção de produtos/endereços inconsistentes, bloqueio de arquivos duplicados e histórico auditável.
+              As novas leituras atualizam os movimentos já registrados sem somar duas vezes.
             </p>
           </div>
           <span id="na-import-status-badge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-            Nenhum arquivo mensal carregado
+            Nenhuma importação nova
           </span>
         </div>
 
@@ -1754,8 +1752,8 @@
               <div class="flex items-center gap-3 text-blue-800">
                 <i class="fas fa-file-excel text-2xl text-emerald-600"></i>
                 <div class="text-left">
-                  <div class="text-sm font-bold">Clique para selecionar o arquivo de Ressuprimento Mensal (.xlsx, .xls, .csv)</div>
-                  <div class="text-[11px] text-slate-500">Colunas esperadas: Data, Código/Produto, Descrição, Rua, Endereço, Qtd Prevista/Solicitada, Qtd Atendida/Separada</div>
+                  <div class="text-sm font-bold">Importar ressuprimento (.xlsx, .xls, .csv)</div>
+                  <div class="text-[11px] text-slate-500">Movimento ou Data, Produto, Endereço, Qtde Pedida e Qtde Atendida ou N Atendida.</div>
                 </div>
               </div>
               <input id="na-file-mensal" type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="window.naProcessarUploadMensal(event)">
@@ -1779,162 +1777,101 @@
         <div id="na-import-feedback" class="hidden mt-3 text-xs rounded-lg p-3 border"></div>
       </div>
 
-      <!-- KPIs Gerenciais -->
-      <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        <div class="bg-white rounded-xl shadow-sm border-l-4 border-rose-600 p-4">
-          <div class="text-[11px] font-bold text-slate-500 uppercase">Ocorrências (Zero)</div>
-          <div id="na-kpi-ocorrencias" class="text-2xl font-extrabold text-rose-700 mt-1">0</div>
-          <div class="text-[10px] text-slate-400">No período filtrado</div>
-        </div>
-        <div class="bg-white rounded-xl shadow-sm border-l-4 border-blue-700 p-4">
-          <div class="text-[11px] font-bold text-slate-500 uppercase">Produtos Únicos</div>
-          <div id="na-kpi-produtos" class="text-2xl font-extrabold text-blue-900 mt-1">0</div>
-          <div class="text-[10px] text-slate-400">Sem atendimento</div>
-        </div>
-        <div class="bg-white rounded-xl shadow-sm border-l-4 border-red-600 p-4">
-          <div class="text-[11px] font-bold text-slate-500 uppercase">Críticos (3+ dias)</div>
-          <div id="na-kpi-criticos" class="text-2xl font-extrabold text-red-600 mt-1">0</div>
-          <div class="text-[10px] text-slate-400">Consecutivos</div>
-        </div>
-        <div class="bg-white rounded-xl shadow-sm border-l-4 border-amber-500 p-4">
-          <div class="text-[11px] font-bold text-slate-500 uppercase">Reincidentes</div>
-          <div id="na-kpi-reincidentes" class="text-2xl font-extrabold text-amber-600 mt-1">0</div>
-          <div class="text-[10px] text-slate-400">2+ ocorrências</div>
-        </div>
-        <div class="bg-white rounded-xl shadow-sm border-l-4 border-emerald-600 p-4">
-          <div class="text-[11px] font-bold text-slate-500 uppercase">% Atendimento Geral</div>
-          <div id="na-kpi-perc" class="text-2xl font-extrabold text-emerald-700 mt-1">0%</div>
-          <div class="text-[10px] text-slate-400">Qtd atendida / prevista</div>
-        </div>
-        <div class="bg-white rounded-xl shadow-sm border-l-4 border-indigo-600 p-4">
-          <div class="text-[11px] font-bold text-slate-500 uppercase">Tratativas Resolvidas</div>
-          <div id="na-kpi-resolvidos" class="text-2xl font-extrabold text-indigo-700 mt-1">0</div>
-          <div class="text-[10px] text-slate-400">Baixadas c/ justificativa</div>
-        </div>
-      </div>
-
-      <!-- 2. INDICADORES VISUAIS E GRÁFICOS (CHART.JS) -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-          <h4 class="text-sm font-bold text-blue-900 mb-3 flex items-center gap-2">
-            <i class="fas fa-road text-rose-600"></i> Top 10 Ruas com Maior Índice de Não Atendimento (Zero)
-          </h4>
-          <div class="h-64 relative"><canvas id="na-chart-top-ruas"></canvas></div>
-        </div>
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-          <h4 class="text-sm font-bold text-blue-900 mb-3 flex items-center gap-2">
-            <i class="fas fa-map-marker-alt text-red-600"></i> Top 10 Endereços Campeões em Ocorrências de Zero
-          </h4>
-          <div class="h-64 relative"><canvas id="na-chart-top-enderecos"></canvas></div>
-        </div>
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-          <h4 class="text-sm font-bold text-blue-900 mb-3 flex items-center gap-2">
-            <i class="fas fa-percentage text-blue-700"></i> Percentual de Atendimento por Rua (%)
-          </h4>
-          <div class="h-64 relative"><canvas id="na-chart-perc-rua"></canvas></div>
-        </div>
-        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-          <h4 class="text-sm font-bold text-blue-900 mb-3 flex items-center gap-2">
-            <i class="fas fa-chart-line text-amber-600"></i> Evolução Diária de Produtos Não Atendidos
-          </h4>
-          <div class="h-64 relative"><canvas id="na-chart-evolucao"></canvas></div>
-        </div>
-      </div>
-
-      <!-- 5. FILTROS INTELIGENTES -->
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h4 class="text-sm font-bold text-blue-900 flex items-center gap-2">
-            <i class="fas fa-filter text-blue-700"></i> Filtros Inteligentes
-          </h4>
-          <button onclick="window.naLimparFiltros()" class="text-xs font-bold text-slate-500 hover:text-rose-600 transition">
-            <i class="fas fa-times-circle"></i> Limpar Filtros
-          </button>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
-          <div>
-            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Data Início</label>
-            <input id="na-flt-dt-ini" type="date" onchange="window.naRenderAll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Data Fim</label>
-            <input id="na-flt-dt-fim" type="date" onchange="window.naRenderAll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Rua</label>
-            <select id="na-flt-rua" onchange="window.naRenderAll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
-              <option value="">Todas</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Endereço</label>
-            <input id="na-flt-end" type="text" placeholder="Ex: 21-37-011" oninput="window.naRenderAll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Produto (Cód/Desc)</label>
-            <input id="na-flt-prod" type="text" placeholder="Buscar produto..." oninput="window.naRenderAll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Status Tratativa</label>
-            <select id="na-flt-status" onchange="window.naRenderAll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
-              <option value="">Todos</option>
-              <option value="Pendente">Pendente</option>
-              <option value="Em análise">Em análise</option>
-              <option value="Em revisita">Em revisita</option>
-              <option value="Aguardando ajuste">Aguardando ajuste</option>
-              <option value="Resolvido">Resolvido</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Dias Consecutivos</label>
-            <select id="na-flt-dias" onchange="window.naRenderAll()" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs">
-              <option value="">Todos</option>
-              <option value="1">1 dia</option>
-              <option value="2">2 dias</option>
-              <option value="3+">3+ dias (Crítico)</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- 1 & 3. TABELA DE MONITORAMENTO, RANKING E TRATATIVA -->
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-        <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h4 class="text-sm font-bold text-blue-900 flex items-center gap-2">
-              <i class="fas fa-list-ol text-rose-600"></i> Ranking e Monitoramento de Produtos Não Atendidos
-            </h4>
-            <p class="text-[11px] text-slate-500">Ordenado por dias consecutivos sem atendimento e recorrência. Clique em "Tratar" para registrar investigação e dar baixa.</p>
-          </div>
-          <span id="na-table-count" class="text-xs font-bold bg-blue-50 text-blue-800 px-3 py-1 rounded-full">0 itens</span>
-        </div>
-
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <thead class="bg-blue-950 text-white uppercase text-[10px] tracking-wider">
-              <tr>
-                <th class="px-3 py-2.5">Criticidade</th>
-                <th class="px-3 py-2.5">Produto</th>
-                <th class="px-3 py-2.5">Rua / Endereço</th>
-                <th class="px-3 py-2.5 text-right">Prev. / Atend.</th>
-                <th class="px-3 py-2.5 text-center">Dias Consec.</th>
-                <th class="px-3 py-2.5 text-center">Ocorrências</th>
-                <th class="px-3 py-2.5">Última Ocorr.</th>
-                <th class="px-3 py-2.5">Status</th>
-                <th class="px-3 py-2.5">Responsável / Causa</th>
-                <th class="px-3 py-2.5 text-center">Ações</th>
-              </tr>
-            </thead>
-            <tbody id="na-tbody" class="divide-y divide-slate-200">
-              <tr>
-                <td colspan="10" class="px-4 py-8 text-center text-slate-400">
-                  Importe o arquivo de ressuprimento mensal acima para carregar o monitoramento de produtos não atendidos.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
+<style>
+#na-board{color:#172d4e;font:14px/1.45 system-ui,sans-serif;display:grid;gap:16px;min-width:0}
+#na-board *{box-sizing:border-box}
+#na-board .box{padding:17px;background:white;border:1px solid #d9e2ee;border-radius:12px;min-width:0}
+#na-board .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#na-board .spread{justify-content:space-between}
+#na-board h3{font-size:17px;font-weight:750;margin:0;color:#173b76}
+#na-board label{font-size:12px;font-weight:650;color:#3b506c;display:grid;gap:5px;min-width:0}
+#na-board .line{display:flex;align-items:center;gap:6px}
+#na-board input:not([type=checkbox]),#na-board select{width:100%;min-width:0;max-width:100%;padding:8px;border:1px solid #bfcddd;border-radius:6px;background:#fff;font-size:13px;color:#132b4e;height:38px}
+#na-board button{font:650 13px system-ui;color:#1b4784;background:#eaf2ff;padding:8px 12px;border-radius:6px;cursor:pointer;border:0}
+#na-board button:hover{background:#cedff9}#na-board button:disabled{opacity:.45;cursor:default}
+#na-board small,#na-board .note{display:block;font-size:12px;color:#516681;line-height:1.5}
+#na-board .gridna{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));margin:12px 0}
+#na-board .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#na-board .kpi{padding:13px;background:#fff;border:1px solid #d9e2ee;border-top:3px solid #2453a1;border-radius:9px;font-size:12px;color:#435979;font-weight:650}
+#na-board .kpi b{display:block;font-size:clamp(17px,2vw,25px);color:#142e54;font-variant-numeric:tabular-nums}
+#na-board .loss{border-top-color:#be2349}#na-board .loss b{color:#b21843}
+#na-board .scroll{overflow:auto;max-height:490px;margin:12px 0 7px;border:1px solid #e0e7ef;border-radius:8px}
+#na-board table{border-spacing:0;border-collapse:separate;width:100%;font-size:12px;font-variant-numeric:tabular-nums;text-align:right}
+#na-board th,#na-board td{padding:9px 10px;border-bottom:1px solid #e2e8f0;white-space:nowrap}
+#na-board th{position:sticky;top:0;background:#173765;color:white;font-size:11px;font-weight:650;z-index:1}
+#na-board td:first-child,#na-board th:first-child,#na-board .left{text-align:left}
+#na-board tr:nth-child(even) td{background:#f6f9fe}#na-board tr:hover td{background:#edf5ff}
+#na-board td small{white-space:normal;min-width:185px;max-width:300px;overflow-wrap:anywhere}
+#na-board .pill{padding:4px 7px;font-size:11px;font-weight:700;border-radius:5px;display:inline-block}
+#na-board .p0{background:#e8eff9;color:#304f7c}#na-board .p1{background:#fff3d8;color:#835800}#na-board .p2{color:#a22e17;background:#ffebe2}#na-board .p3{background:#ffe2e7;color:#991235}
+#na-board .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#na-board .plot{display:grid;gap:9px;margin-top:12px;max-height:325px;overflow:auto}
+#na-board .bar{display:grid;grid-template-columns:minmax(65px,auto) 1fr 68px;gap:9px;align-items:center;font-size:12px}
+#na-board .track{background:#eff3f9;height:11px;border-radius:2px}
+#na-board .track i{display:block;height:100%;background:#305eae;border-radius:2px}
+#na-board .bar b{text-align:right}
+#na-board details summary{cursor:pointer;color:#214d8b;font-size:13px;font-weight:650}
+#na-board .notice{color:#9c3b0a;background:#fff4de;padding:10px;border-radius:6px}
+#na-board [hidden]{display:none!important}
+#na-board .tabon{color:white;background:#214b8f}
+#na-board .wide{min-width:210px;flex:1}
+@media(max-width:800px){#na-board .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}#na-board .pair{grid-template-columns:1fr}#na-board .box{padding:12px}}
+</style>
+<div id="na-board">
+ <section class="box">
+  <div class="row spread"><h3>Filtros de análise</h3><button onclick="naLimparFiltros()">Limpar filtros</button></div>
+  <div class="gridna">
+   <label>Período<select id="na-mode"><option value="all">Todo o histórico</option><option value="day">Dia</option><option value="week">Semana</option><option value="month">Mês</option><option value="range">Personalizado</option></select></label>
+   <label id="na-pick-wrap" hidden>Selecionar período<select id="na-pick"></select></label>
+   <label>De<input type="date" id="na-flt-dt-ini"></label><label>Até<input type="date" id="na-flt-dt-fim"></label>
+   <label>Produto<input id="na-flt-prod" placeholder="Código ou descrição"></label>
+   <label>Rua<select id="na-flt-rua"></select></label>
+   <label>Endereço<input id="na-flt-end" placeholder="Ex.: V21-37-011"></label>
+   <label>Setor<select id="na-sector"></select></label>
+   <label>Criticidade<select id="na-class"><option value="">Todas</option><option>Pontual</option><option>Recorrente</option><option>Crítico</option><option>Crítico persistente</option></select></label>
+   <label>Como classificar<select id="na-scope"><option value="hist">Histórico até a data final</option><option value="period">Só no período escolhido</option></select></label>
+  </div>
+  <div class="row spread"><label class="line"><input type="checkbox" id="na-cancel">Incluir cancelados</label>
+   <label class="line" id="na-legacy-box" hidden><input type="checkbox" id="na-legacy">Incluir base antiga sem validação das datas</label>
+   <span class="note" id="na-coverage"></span></div>
+  <div id="na-warning" class="notice" hidden></div>
+  <details style="margin-top:10px"><summary>Como interpretar os indicadores</summary>
+  <p class="note">Uma ocorrência é uma linha com falta parcial ou total. Um produto conta uma vez por data, mesmo em vários romaneios. A recorrência divide os dias com falta pelos dias em que o produto foi solicitado. O impacto em pontos percentuais (p.p.) divide as unidades não atendidas pelo total solicitado antes dos filtros de produto, local e criticidade. As médias usam os dias com movimento do período, inclusive os dias sem falta.</p>
+  <p class="note">Classificação por dias com falta: Pontual (1–2), Recorrente (3–7), Crítico (8 ou mais). Crítico persistente tem prioridade quando há 5 ou mais dias corridos consecutivos com falta. Uma data sem registro interrompe a sequência. A classificação histórica considera os movimentos até o fim do período, sem usar datas futuras. O ranking mostra apenas produtos com falta no período escolhido.</p>
+  <p class="note">Setor: coluna da planilha ou picking da base ativa do WMS. Sem esse vínculo, usa apenas prefixos identificáveis. Endereços de reserva sem identificação ficam em “Não identificado”. O histórico fica neste navegador e neste endereço do app.</p></details>
+ </section>
+ <div id="na-none" class="box note">Importe uma planilha de ressuprimento para iniciar a análise.</div>
+ <div id="na-results" hidden>
+  <div id="na-kpis" class="kpis"></div>
+  <section class="box" style="margin-top:16px">
+   <div class="row spread"><h3>Ranking dos Produtos Vilões</h3><label class="line">Ordenar por<select id="na-sort"><option value="days">Dias com falta</option><option value="rate">Recorrência (%)</option><option value="lost">Impacto no mapa</option><option value="run">Dias consecutivos</option><option value="occ">Ocorrências</option></select></label></div>
+   <div class="note" id="na-rankinfo"></div>
+   <div class="scroll"><table id="na-ranking"></table></div><div class="row spread" id="na-rpages"></div>
+  </section>
+  <div class="pair" style="margin-top:16px">
+   <section class="box"><h3>Unidades não atendidas por dia</h3><div class="plot" id="na-plotdays"></div></section>
+   <section class="box"><h3>Ruas com mais produtos afetados</h3><div class="plot" id="na-plotruas"></div></section>
+  </div>
+  <section class="box" style="margin-top:16px">
+   <div class="row spread"><h3>Concentração por local</h3><div class="row" id="na-locbtns"><button data-loc="rua">Ruas</button><button data-loc="end">Endereços</button><button data-loc="setor">Setores</button></div>
+   <label class="line">Ordenar por<select id="na-locsort"><option value="prod">Produtos</option><option value="rate">Índice de falta</option><option value="lost">Unidades</option><option value="days">Dias com falta</option><option value="critical">Críticos</option><option value="occ">Ocorrências</option></select></label></div>
+   <div class="scroll"><table id="na-loc"></table></div><div id="na-lpages" class="row spread"></div>
+  </section>
+  <section class="box" style="margin-top:16px">
+   <div class="row spread"><h3>Comparação de períodos</h3><label class="line">Comparar com<select id="na-cmp"><option value="prior">Período anterior equivalente</option><option value="custom">Datas escolhidas</option></select></label></div>
+   <div id="na-custom" hidden class="gridna"><label>De<input type="date" id="na-from"></label><label>Até<input type="date" id="na-to"></label></div>
+   <div class="scroll"><table id="na-compare"></table></div><div class="note" id="na-cmpnote"></div>
+  </section>
+  <section class="box" style="margin-top:16px">
+   <div class="row spread"><h3>Tratativas por produto e endereço</h3><label class="line">Status<select id="na-flt-status"><option value="">Todos</option><option>Pendente</option><option>Em análise</option><option>Em revisita</option><option>Aguardando ajuste</option><option>Resolvido</option></select></label><span class="note" id="na-table-count"></span></div>
+   <div class="scroll"><table><thead><tr><th>Produto</th><th>Endereço / setor</th><th>Falta (un.)</th><th>Dias</th><th>Ocorrências</th><th>Última falta</th><th>Status</th><th>Responsável / causa</th><th>Ação</th></tr></thead><tbody id="na-tbody"></tbody></table></div><div class="row spread" id="na-tpages"></div>
+  </section>
+ </div>
+</div>
+<dialog id="na-detail" style="margin:auto;border:0;border-radius:12px;width:min(94vw,900px);padding:22px;max-height:85vh;color:#16365d;box-shadow:0 15px 50px #14274355">
+ <div class="flex justify-between gap-3"><strong id="na-detail-title"></strong><button type="button" onclick="document.getElementById('na-detail').close()">Fechar</button></div>
+ <div id="na-detail-body" style="font-size:13px;overflow:auto;margin-top:12px"></div>
+</dialog>
 
     </div>
   </div>
@@ -2008,7 +1945,7 @@
     <div class="bg-white rounded-xl shadow-2xl max-w-3xl w-full overflow-hidden border border-slate-200">
       <div class="bg-blue-900 text-white px-5 py-3.5 flex items-center justify-between">
         <h3 class="font-bold text-sm flex items-center gap-2">
-          <i class="fas fa-history text-amber-300"></i> Histórico de Arquivos Mensais Importados
+          <i class="fas fa-history text-amber-300"></i> Histórico de importações
         </h3>
         <button onclick="document.getElementById('na-modal-imports').classList.add('hidden')" class="text-white/80 hover:text-white text-lg">&times;</button>
       </div>
@@ -3745,6 +3682,7 @@
 
     // Expõe dados ativos para o módulo de Romaneio de Busca na Reserva
     window.__wmsGetData = () => ({
+      naPickingsAtivos,
       somente_origem: produtosSomenteOrigem || [],
       outros: produtosOutrosEnds || [],
       ressuprimentoGlobal: ressuprimentoGlobal || [],
@@ -5060,6 +4998,7 @@
       };
     }
 
+    let naPickingsAtivos = new Map();
     function processarAbaAtendimento(normRes, normSaldo, normEstoqueAtual = []) {
       ultimaBaseRessuprimento = normRes;
       ultimaBaseSaldo = normSaldo;
@@ -5156,6 +5095,10 @@
         }
       });
 
+      // Usar os mesmos pickings do WMS, inclusive para produtos fora do mapa do dia.
+      naPickingsAtivos = new Map();
+      pickingEstoqueAtualPorProd.forEach((v,k)=>naPickingsAtivos.set(k,v.pickings.values().next().value));
+      pickingPrincipalPorProd.forEach((v,k)=>naPickingsAtivos.set(k,v.principal.endereco));
       // 2. Consolidar Mapa de Ressuprimento por chave única (Produto + Endereço de Origem) preservando os Romaneios e suas pendências
       const mapaConsolidado = new Map();
       normRes.forEach(row => {
@@ -6545,450 +6488,443 @@
 
   <script>
     (function() {
-      const STORAGE_RECORDS = 'wms_na_records_v1';
-      const STORAGE_IMPORTS = 'wms_na_imports_v1';
-      const STORAGE_TRATATIVAS = 'wms_na_tratativas_v1';
+const $=id=>document.getElementById('na-'+id), value=id=>$(id).value, put=(id,val)=>$(id).textContent=val;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('pt-BR',{maximumFractionDigits:d,minimumFractionDigits:d}):'—';
+const pct=n=>Number.isFinite(n)?fmt(n,2)+'%':'—', pp=n=>Number.isFinite(n)?fmt(n,3)+' p.p.':'—';
+const iso=t=>new Date(t).toISOString().slice(0,10), day=86400000, shift=(d,k)=>iso(Date.parse(d)+day*k), br=d=>d?d.split('-').reverse().join('/'):'—';
+const keyOf=r=>JSON.stringify([r.dt,r.map,r.rom,r.cod,r.end]);
+const classes=['Pontual','Recorrente','Crítico','Crítico persistente'];
+const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+const clean=v=>String(v??'').trim(), textKey=v=>norm(v).replace(/[^A-Z0-9]/g,'');
+const num=v=>typeof v==='number'?v:clean(v)?Number(clean(v).replace(/\./g,'').replace(',','.')):NaN;
+const undefinedSector='Não identificado';
+let db=null, records=new Map(), old=[], history=[], treatments={}, all=[], dates=[], context=null, initialized=false, busy=false, loc='rua', pages={r:0,l:0,t:0}, activeRows=[], currentLocations=[], currentTreat=[], report;
+function parseDate(val,offset){
+ let d=clean(val),m;
+ if(typeof val==='number'||/^\d{5}(\.\d+)?$/.test(d)) {const serial=Number(val);if(serial<20000||serial>100000)return '';d=iso((Math.floor(serial)-25569+offset)*day)}
+ else if((m=d.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/))) d=m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+ else d=d.slice(0,10);
+ return /^\d{4}-\d\d-\d\d$/.test(d)&&isFinite(Date.parse(d))&&iso(Date.parse(d))===d?d:'';
+}
+function parseFile(bytes){
+ const wb=XLSX.read(bytes,{type:'array',cellDates:false,raw:true,codepage:65001});
+ const sheet=wb.Sheets[wb.SheetNames[0]],rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:'',blankrows:false});
+ const hdr=rows.findIndex(r=>r.some(v=>['PRODUTO','CODIGO','CODIGOPRODUTO','CODPRODUTO','COD','SKU'].includes(textKey(v)))&&r.some(v=>['MOVIMENTO','DATA','DATAMOVIMENTO','DATAMAPA','DT','DATAEMISSAO','DATAMOV'].includes(textKey(v))));
+ if(hdr<0)throw Error('Não encontrei Movimento (ou Data) e Produto no cabeçalho.');
+ const cols=rows[hdr].map(textKey);
+ const col=(...names)=>names.map(n=>cols.indexOf(n)).find(i=>i>=0)??-1;
+ const dt=col('MOVIMENTO','DATA','DATAMOVIMENTO','DATAMAPA','DT','DATAEMISSAO','DATAMOV'),sku=col('PRODUTO','CODIGO','CODIGOPRODUTO','CODPRODUTO','COD','SKU'),addr=col('ENDERECO','ENDERECOORIGEM','ORIGEM','END','LOCALIZADOR','PICKING'),desc=col('DESCRICAO','DESC','NOMEPRODUTO','PRODUTODESC'),rua=col('RUA','CORREDOR'),sector=col('SETOR','SETORDESTINO'),pick=col('PICKING','ENDERECOPICKING'),map=col('MAPA','NUMEROMAPA'),rom=col('ROMANEIO','NUMEROROMANEIO'),cancel=col('CANCELADO'),ped=col('QTDEPEDIDA','QTDPEDIDA','QTDEPREVISTA','QTDPREVISTA','QTDSOLICITADA','QTDESOLICITADA','SOLICITADO','PREVISTO','QTDE','QTD'),ate=col('QTDEATENDIDA','QTDATENDIDA','QTDSEPARADA','QTDESEPARADA','SEPARADO','ATENDIDO','ATENDIDA'),miss=col('QTDENATENDIDA','QTDNATENDIDA','QTDENAOATENDIDA','QTDNAOATENDIDA','NAOATENDIDA','NAOATENDIDO');
+ if(ped<0||(ate<0&&miss<0))throw Error('Informe Qtde Pedida e Qtde Atendida ou Qtde N Atendida.');
+ const data=new Map(),offset=wb.Workbook?.WBProps?.date1904?1462:0;
+ let bad=0,dup=0,conflict=0,missing=0;
+ for(let j=hdr+1;j<rows.length;j++){
+  const r=rows[j],date=parseDate(r[dt],offset),cod=clean(r[sku]),end=norm(r[addr])||'Sem endereço',prev=num(r[ped]);
+  let loss=num(r[miss]),atend=num(r[ate]);
+  if(!Number.isFinite(loss))loss=prev-atend;
+  if(!Number.isFinite(atend))atend=prev-loss;
+  if(!date||!cod||!Number.isFinite(prev)||!Number.isFinite(loss)||!Number.isFinite(atend)||prev<=0||atend<0||loss<0||loss>prev||Math.abs(prev-atend-loss)>0.001){bad++;continue}
+  if(end==='Sem endereço')missing++;
+  const rec={dt:date,cod,desc:clean(r[desc])||'Produto '+cod,end,rua:norm(r[rua])||(end==='Sem endereço'?'Sem rua':end.split(/[-.\s]/)[0]),prev,atend,loss,map:clean(r[map]),rom:clean(r[rom]),sector:clean(r[sector]),pick:norm(r[pick]),cancel:['S','SIM','1','TRUE'].includes(norm(r[cancel]))};
+  const k=keyOf(rec);
+  if(data.has(k)){if(JSON.stringify(data.get(k))===JSON.stringify(rec))dup++;else conflict++}
+  data.set(k,rec);
+ }
+ if(!data.size)throw Error('Não há linhas válidas. Confira as datas e se a quantidade pedida corresponde à soma da atendida e da não atendida.');
+ if(conflict)throw Error('Há '+conflict+' linhas diferentes com a mesma data, mapa, romaneio, produto e endereço. Confira a identificação antes de importar.');
+ return {data,bad,dup,missing};
+}
+function openHistory(){
+ return new Promise((resolve,reject)=>{
+  const q=indexedDB.open('wms_na_historico_v2',1);
+  q.onupgradeneeded=()=>{q.result.createObjectStore('movimentos');q.result.createObjectStore('imports',{autoIncrement:true})};
+  q.onerror=()=>reject(q.error);
+  q.onsuccess=()=>{db=q.result;const tx=db.transaction(['movimentos','imports']),a=tx.objectStore('movimentos').getAll(),b=tx.objectStore('imports').getAll();
+   tx.oncomplete=()=>{records=new Map(a.result.map(r=>[keyOf(r),r]));history=b.result.reverse();resolve()};tx.onabort=()=>reject(tx.error)};
+ });
+}
+function saveBatch(changes,log){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(['movimentos','imports'],'readwrite'),store=tx.objectStore('movimentos');
+  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Não foi possível gravar o histórico.'));
+  for(const [k,r] of changes)store.put(r,k);
+  tx.objectStore('imports').add(log);
+ });
+}
+function feedback(msg,err=false){
+ const el=$('import-feedback');el.textContent=msg;el.className='mt-3 text-xs rounded-lg p-3 border '+(err?'bg-rose-50 text-rose-800':'bg-emerald-50 text-emerald-800');
+}
+function readLocal(k,def){try{return JSON.parse(localStorage.getItem(k))||def}catch{return def}}
+function header(){
+ const h=history[0];put('import-status-badge',h?'Última: '+h.arquivo+' ('+h.dataHora+')':'Nenhuma importação nova');put('val-validos',fmt(h?.validos||0));put('val-inconsist',fmt(h?.inconsist||0));put('val-imports',fmt(history.length));
+}
+window.naProcessarUploadMensal=async e=>{
+ const f=e.target.files[0];if(!f||busy)return;busy=true;e.target.disabled=true;
+ feedback('Conferindo datas, quantidades e movimentos de '+f.name+'…');
+ try{
+  await init();if(!db)throw Error('Habilite o armazenamento do navegador para guardar o histórico.');
+  const {data,bad,dup,missing}=parseFile(new Uint8Array(await f.arrayBuffer()));
+  const changes=new Map();let added=0,updated=0;
+  for(const [k,r] of data){const before=records.get(k);if(!before)added++;else if(JSON.stringify(before)===JSON.stringify(r))continue;else updated++;changes.set(k,r)}
+  if(!changes.size){feedback('Sem alterações: todos os movimentos já constam no histórico. Nenhum valor foi duplicado.');return}
+  const log={dataHora:new Date().toLocaleString('pt-BR'),arquivo:f.name,validos:data.size,inconsist:bad,resultado:fmt(added)+' novos, '+fmt(updated)+' atualizados, '+fmt(data.size-changes.size+dup)+' repetidos'};
+  await saveBatch(changes,log);
+  for(const [k,r] of changes)records.set(k,r);
+  history.unshift(log);header();$('legacy').checked=false;refresh();window.naLimparFiltros();
+  feedback(log.resultado+'. '+fmt(bad)+' linhas inválidas ignoradas. '+fmt(missing)+' registros sem endereço.');
+ }catch(err){feedback('Importação não concluída: '+err.message,true)}
+ finally{e.target.disabled=false;e.target.value='';busy=false}
+};
+function buildSectors(){
+ const data=window.__wmsGetData?.()||{},byProduct=new Map();
+ for(const r of data.registrosAtendimentoConsolidados||[])if(r.classificado&&r.setor)byProduct.set(String(r.produto),r.setor);
+ const known={V41:'Perfumaria',V43:'Medicamentos',VX:'Controlados / Antibióticos',VW:'Dermocosméticos',VR:'Alimentos / Conveniência',VG:'Termolábeis',VH:'VH',VM:'VM'};
+ const cache=new Map();
+ return r=>{
+  if(r.sector)return r.sector;
+  if(!r.pick&&byProduct.has(r.cod))return byProduct.get(r.cod);
+  const picking=r.pick||data.naPickingsAtivos?.get(r.cod);
+  const address=picking||r.end,pre=address.split(/[-.]/)[0];
+  const cacheKey=(picking?"P:":"R:")+address; if(cache.has(cacheKey))return cache.get(cacheKey);
+  const lookup=data.classificarSetorPorPicking?.(address,r.end,'',r.desc);
+  const found=lookup?.classificado&&(picking||pre!=='V23'&&pre!=='V24'&&pre!=='V25'||data.regrasCustomizadasPrefixo?.[pre])?lookup.setor:known[pre]||known[pre.slice(0,2)]||(pre.startsWith('VY')?address.split('-')[1]==='03'?'Latas (Mez.)':'Volumosos (Mez.)':undefinedSector);
+  cache.set(cacheKey,found);return found;
+ };
+}
+function setOpts(id,list,empty='Todos'){
+ const el=$(id),sel=el.value;
+ el.replaceChildren(new Option(empty,''),...list.map(v=>new Option(v,v)));
+ if(list.includes(sel))el.value=sel;
+}
+function refresh(){
+ const getSector=buildSectors();all=Array.from(records.values());
+ if($('legacy').checked)all=all.concat(old.filter(r=>!records.has(keyOf(r))));
+ all=all.map(r=>({...r,setor:getSector(r)}));
+ dates=[...new Set(all.map(r=>r.dt))].sort();
+ setOpts('flt-rua',[...new Set(all.map(r=>r.rua))].sort(),'Todas');
+ setOpts('sector',[...new Set(all.map(r=>r.setor))].sort());
+}
+let initPromise;
+function init(){
+ if(!initPromise)initPromise=(async()=>{
+  treatments=readLocal('wms_na_tratativas_v1',{});
+  const legacy=readLocal('wms_na_records_v1',[]);
+  old=legacy.filter(r=>r.dt&&r.prev>0&&r.cod).map((r,i)=>({...r,map:'antigo',rom:String(i),loss:Math.max(0,r.prev-r.atend),cancel:false}));
+  $('legacy-box').hidden=!old.length;
+  if(old.length)feedback('Histórico antigo preservado. Reimporte os arquivos originais para validar as datas e evitar duplicações.');
+  try{await openHistory()}catch(e){feedback('Não foi possível abrir o histórico local. '+e.message,true)}
+  header();refresh();initialized=true;
+ })();
+ return initPromise;
+}
+window.naInitAndRender=async()=>{await init();refresh();window.naRenderAll()};
+const periodFor=(mode,d)=>{
+ if(mode==='day')return [d,d];
+ if(mode==='week'){const a=shift(d,-((new Date(d).getUTCDay()+6)%7));return [a,shift(a,6)]}
+ if(mode==='month'){let a=d.slice(0,7)+'-01';return [a,shift(shift(a,32).slice(0,7)+'-01',-1)]}
+ return [dates[0],dates.at(-1)];
+};
+const interval=(a,b)=>a===b?br(a):br(a)+' a '+br(b);
+function choose(){
+ const mode=value('mode'), sel=$('pick');$('pick-wrap').hidden=!['day','week','month'].includes(mode);
+ if(mode==='range')return;
+ if(mode==='all'){applyChoice();return}
+ const list=[...new Set(dates.map(d=>periodFor(mode,d)[0]))].reverse();
+ sel.replaceChildren(...list.map(d=>new Option(interval(...periodFor(mode,d)),d)));
+ applyChoice();
+}
+function applyChoice(){
+ if(!dates.length)return;
+ const [a,b]=periodFor(value('mode'),value('pick')||dates.at(-1));
+ $('flt-dt-ini').value=a;$('flt-dt-fim').value=b;
+}
+window.naLimparFiltros=()=>{
+ for(const id of ['flt-prod','flt-end','flt-rua','sector','class','flt-status'])$(id).value='';
+ $('scope').value='hist';$('mode').value='all';$('cmp').value='prior';$('custom').hidden=true;choose();window.naRenderAll();
+};
+function metric(){
+ return {prev:0,loss:0,occ:0,zero:0,dates:new Set(),fails:new Set(),codes:new Set(),critical:new Set(),last:'',desc:'',end:'',setor:''};
+}
+function count(t,r){
+ t.prev+=r.prev;t.loss+=r.loss;t.dates.add(r.dt);
+ if(!r.loss)return;
+ t.occ++;t.zero+=+(r.atend===0);t.codes.add(r.cod);t.fails.add(r.dt);
+ if(r.dt>=t.last){t.last=r.dt;t.desc=r.desc;t.end=r.end;t.setor=r.setor}
+}
+function get(m,k){
+ if(!m.has(k))m.set(k,{key:k,...metric()});
+ return m.get(k);
+}
+function finish(t){
+ t.days=t.fails.size;t.prod=t.codes.size;t.crit=t.critical.size;
+ t.rate=t.prev?t.loss/t.prev*100:null;t.rec=t.dates.size?t.days/t.dates.size*100:null;
+ let run=0,last=0;t.run=0;
+ for(const d of [...t.fails].sort()){
+  const a=Date.parse(d);run=a-last===day?run+1:1;last=a;t.run=Math.max(t.run,run);
+ }
+ t.level=t.run>=5?3:t.days>=8?2:t.days>=3?1:0;
+ return t;
+}
+function compute(a,b,filter){
+ const raw=[],tot=metric(),products=new Map(),hist=new Map(),daily=new Map(),areas={rua:new Map(),end:new Map(),setor:new Map()},items=new Map(),calendar=new Set();
+ let denominator=0,cancelled=0;
+ for(const r of all){
+  if(r.dt>b)continue;
+  if(r.cancel&&!filter.cancel){if(r.dt>=a)cancelled++;continue}
+  if(r.dt>=a){denominator+=r.prev;calendar.add(r.dt)}
+  if(r.dt<a&&!filter.historical)continue;
+  if(filter.rua&&r.rua!==filter.rua||filter.end&&!r.end.includes(filter.end)||filter.sector&&filter.sector!==r.setor||filter.product&&!norm(r.cod+' '+r.desc).includes(filter.product))continue;
+  count(get(hist,r.cod),r);
+  if(r.dt>=a){raw.push(r);count(get(products,r.cod),r)}
+ }
+ const ranking=[];
+ for(const p of products.values()){
+  finish(p);const h=finish(hist.get(p.key));p.level=h.level;p.history=h;
+  if(p.days&&(!filter.cls||classes[p.level]===filter.cls))ranking.push(p);
+ }
+ const selected=new Set(ranking.map(p=>p.key));
+ for(const date of calendar)get(daily,date);
+ for(const r of raw){
+  if(filter.cls&&!selected.has(r.cod))continue;
+  count(tot,r);count(get(daily,r.dt),r);
+  const pr=products.get(r.cod),isCritical=pr.level>=2&&pr.days>0;
+  if(isCritical&&r.loss)tot.critical.add(r.cod);
+  for(const k of ['rua','end','setor']){
+   const t=get(areas[k],r[k]);count(t,r);
+   if(isCritical&&r.loss)t.critical.add(r.cod);
+  }
+  const it=get(items,r.cod+'__'+r.end);count(it,r);
+  it.product=r.cod;it.rua=r.rua;
+ }
+ finish(tot);tot.calendar=calendar.size;tot.impact=denominator?tot.loss/denominator*100:null;
+ tot.mean=tot.calendar?tot.loss/tot.calendar:null;tot.skuMean=tot.calendar?[...daily.values()].reduce((sum,t)=>sum+t.codes.size,0)/tot.calendar:null;
+ tot.recur=ranking.filter(p=>p.level>0).length;tot.persistent=ranking.filter(p=>p.level===3).length;
+ for(const p of ranking)p.impact=denominator?p.loss/denominator*100:null;
+ const list=m=>[...m.values()].map(finish);
+ for(const k of Object.keys(areas))areas[k]=list(areas[k]).filter(t=>t.loss);
+ const detail=list(items).filter(t=>t.loss).sort((a,b)=>b.days-a.days||b.loss-a.loss);
+ const days=list(daily).sort((a,b)=>a.key.localeCompare(b.key));
+ const results={a,b,tot,ranking,areas,days,detail,cancelled,denominator,raw,selected};
+ return results;
+}
+function getFilter(){
+ return {rua:value('flt-rua'),end:norm(value('flt-end')),sector:value('sector'),product:norm(value('flt-prod')),cls:value('class'),historical:value('scope')==='hist',cancel:$('cancel').checked};
+}
+function compareDates(a,b){
+ if(value('cmp')==='custom')return [value('from'),value('to')];
+ if(value('mode')==='month')return periodFor('month',shift(a,-1));
+ const end=shift(a,-1);
+ return [shift(end,-(Date.parse(b)-Date.parse(a))/day),end];
+}
+const listSort=(items,k)=>[...items].sort((a,b)=>b[k]-a[k]||b.days-a.days||b.rec-a.rec||b.loss-a.loss||a.key.localeCompare(b.key,'pt-BR',{numeric:true}));
+const pill=i=>'<span class="pill p'+i+'">'+classes[i]+'</span>';
+const table=(id,headers,body)=>{$(id).innerHTML='<thead><tr>'+headers.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+ (body||'<tr><td colspan="'+headers.length+'">Nenhuma ocorrência neste recorte.</td></tr>')+'</tbody>'};
+const cells=ar=>'<tr>'+ar.map(v=>'<td>'+v+'</td>').join('')+'</tr>';
+function page(kind,items,fn){
+ const n=25,max=Math.max(0,Math.ceil(items.length/n)-1);
+ const pg=pages[kind]=Math.min(max,Math.max(0,pages[kind])),start=pg*n;
+ const wrap=$(kind+'pages');
+ wrap.innerHTML=items.length?'<span class="note">'+fmt(start+1)+'–'+fmt(Math.min(items.length,start+n))+' de '+fmt(items.length)+'</span><div class="row"><button '+(pg?'':'disabled')+'>Anterior</button><button '+(pg<max?'':'disabled')+'>Próxima</button></div>':'';
+ wrap.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+  pages[kind]+=i?1:-1;fn();wrap.parentElement.querySelector('.scroll').scrollTop=0;
+ });
+ return items.slice(start,start+n);
+}
+function showRank(){
+ const order=value('sort'),items=listSort(report.main.ranking,order);
+ report.ordered=items;
+ const names=['Produto','Classificação','Ocorrências','Dias com falta','Recorrência','Máx. seguidos','Un. em falta','Impacto','Detalhes'];
+ const rows=page('r',items,showRank).map((p,i)=>cells([
+   '<b>'+fmt(25*pages.r+i+1)+'. '+esc(p.key)+'</b><small>'+esc(p.desc)+'</small>',pill(p.level),fmt(p.occ),fmt(p.days)+' / '+fmt(p.dates.size),pct(p.rec),fmt(p.run),fmt(p.loss),pp(p.impact),'<button data-product="'+esc(p.key)+'">Ver dias</button>'
+ ])).join('');
+ table('ranking',names,rows);
+ $('ranking').querySelectorAll('button').forEach(b=>b.onclick=()=>detail(b.dataset.product));
+}
+function detail(key){
+ const p=report.main.ranking.find(o=>o.key===key),m=new Map();
+ for(const row of report.main.raw)if(row.cod===key){const t=get(m,row.dt);count(t,row);(t.places??=new Set()).add(row.end)}
+ put('detail-title',key+' — '+p.desc);
+ $('detail-body').innerHTML='<p>'+pill(p.level)+' | '+p.history.days+' dias com falta em '+p.history.dates.size+' dias solicitados na base de classificação. Maior sequência: '+p.history.run+' dias.</p><p style="margin:10px 0">Período filtrado: '+fmt(p.zero)+' ocorrências sem atendimento e '+fmt(p.occ-p.zero)+' parciais.</p><table class="w-full text-left text-xs"><thead><tr><th>Data</th><th>Endereços</th><th>Solicitado</th><th>Atendido</th><th>Não atendido</th><th>Ocorrências</th></tr></thead><tbody>'+[...m.values()].sort((a,b)=>b.key.localeCompare(a.key)).map(t=>cells([br(t.key),esc([...t.places].join(', ')),fmt(t.prev),fmt(t.prev-t.loss),fmt(t.loss),fmt(t.occ)])).join('')+'</tbody></table>';
+ $('detail').showModal();
+}
+function showLoc(){
+ const items=listSort(report.main.areas[loc],value('locsort')==='critical'?'crit':value('locsort'));
+ $('locbtns').querySelectorAll('button').forEach(b=>b.classList.toggle('tabon',b.dataset.loc===loc));
+ table('loc',[{rua:'Rua',end:'Endereço',setor:'Setor'}[loc],'Produtos','Críticos','Dias com falta','Ocorrências','Solicitado','Não atendido','Índice de falta','Filtrar'],page('l',items,showLoc).map(t=>cells([esc(t.key),fmt(t.prod),fmt(t.crit),fmt(t.days),fmt(t.occ),fmt(t.prev),fmt(t.loss),pct(t.rate),'<button data-key="'+esc(t.key)+'">Aplicar</button>'])).join(''));
+ $('loc').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  $({rua:'flt-rua',end:'flt-end',setor:'sector'}[loc]).value=b.dataset.key;window.naRenderAll();$('board').scrollIntoView({block:'start'});
+ });
+}
+function tr(t){return treatments[t.key]||{status:'Pendente',historico:[]}}
+function showTreat(){
+ const items=currentTreat=report.main.detail.filter(t=>!value('flt-status')||tr(t).status===value('flt-status'));
+ put('table-count',fmt(items.length)+' registros');
+ $('tbody').innerHTML=page('t',items,showTreat).map(t=>cells(['<b>'+esc(t.product)+'</b><small>'+esc(t.desc)+'</small>',esc(t.end)+'<small>'+esc(t.setor)+'</small>',fmt(t.loss),fmt(t.days),fmt(t.occ),br(t.last),esc(tr(t).status),esc(tr(t).resp||'—')+'<small>'+esc(tr(t).causa||'')+'</small>','<button data-tr="'+esc(t.key)+'">Tratar</button>'])).join('')||'<tr><td colspan="9">Nenhuma tratativa para os filtros.</td></tr>';
+ $('tbody').querySelectorAll('button').forEach(b=>b.onclick=()=>window.naAbrirTratativa(b.dataset.tr));
+}
+function plot(id,items,key){
+ const max=Math.max(1,...items.map(t=>t[key]));
+ $(id).innerHTML=items.map(t=>'<div class="bar"><span>'+esc(key==='loss'?br(t.key).slice(0,5):t.key)+'</span><div class="track"><i style="width:'+100*t[key]/max+'%"></i></div><b>'+fmt(t[key])+'</b></div>').join('')||'<span class="note">Sem ocorrências.</span>';
+}
+const comps=[['Dias com movimento','calendar',fmt],['Unidades solicitadas','prev',fmt],['Unidades não atendidas','loss',fmt],['Índice de não atendimento','rate',pct],['Impacto no mapa','impact',pp],['Média diária (un.)','mean',v=>fmt(v,2)],['Produtos afetados','prod',fmt],['Ocorrências','occ',fmt],['Produtos críticos','crit',fmt]];
+function compareTable(main,prior){
+ const prev=prior?.tot,now=main.tot;
+ return comps.map(([label,k,formatter])=>{
+  const a=prev?.calendar?prev[k]:null,b=now[k],delta=Number.isFinite(a)&&Number.isFinite(b)?b-a:null;
+  const diff=delta===null?'—':(delta>0?'+':'')+(['rate','impact'].includes(k)?pp(delta):fmt(delta,k==='mean'?2:0));
+  return [label,formatter(a),formatter(b),diff];
+ });
+}
+window.naRenderAll=()=>{
+ if(!initialized)return;
+ pages={r:0,l:0,t:0};
+ const a=value('flt-dt-ini')||dates[0],b=value('flt-dt-fim')||dates.at(-1),filter=getFilter();
+ $('results').hidden=true;$('none').hidden=false;report=null;put('coverage','');
+ if(!a||!b||a>b||!dates.length){put('none',a>b?'A data inicial deve ser anterior ou igual à final.':'Importe uma planilha de ressuprimento para iniciar a análise.');return}
+ const main=compute(a,b,filter),t=main.tot;
+ const [x,y]=compareDates(a,b);
+ const prior=x&&y&&x<=y?compute(x,y,filter):null;
+ put('coverage',interval(a,b)+' · '+fmt(t.calendar)+' dias com movimento'+(filter.cancel?' · Com cancelados':' · '+fmt(main.cancelled)+' cancelados excluídos'));
+ if(!t.calendar||!t.prev){put('none',!t.calendar?'Não há movimentos registrados no período.':'Nenhum pedido corresponde aos filtros.');return}
+ $('none').hidden=true;$('results').hidden=false;
+ report={main,prior,filter,cmp:compareTable(main,prior)};
+ const warnings=[];
+ if($('legacy').checked)warnings.push('Base antiga incluída: datas e duplicações não verificadas.');
+ const unknown=main.areas.setor.find(s=>s.key===undefinedSector);
+ if(unknown)warnings.push(fmt(unknown.loss)+' unidades em falta sem setor identificado. Para cruzar com o picking, processe as bases de estoque no WMS.');
+ $('warning').hidden=!warnings.length;put('warning',warnings.join(' '));
+ const cards=[['Solicitadas (un.)',fmt(t.prev),'Atendidas: '+fmt(t.prev-t.loss)],['Não atendidas (un.)',fmt(t.loss),'Média: '+fmt(t.mean,2)+' un./dia',1],['Índice de não atendimento',pct(t.rate),'Atendimento: '+pct(100-t.rate),1],['Impacto no mapa',pp(t.impact),'Base: '+fmt(main.denominator)+' un.'],['Produtos afetados',fmt(t.prod),fmt(t.skuMean,2)+' produtos/dia'],['Ocorrências',fmt(t.occ),fmt(t.zero)+' sem atendimento · '+fmt(t.occ-t.zero)+' parciais'],['Recorrentes ou críticos',fmt(t.recur),'3 ou mais dias com falta'],['Críticos',fmt(t.crit),fmt(t.persistent)+' persistentes',1]];
+ $('kpis').innerHTML=cards.map(([name,val,sub,loss])=>'<div class="kpi '+(loss?'loss':'')+'">'+name+'<b>'+val+'</b><small>'+sub+'</small></div>').join('');
+ put('rankinfo','Dias com falta / dias solicitados no período. Classificação: '+(filter.historical?'histórico até '+br(b):'período selecionado')+'.');
+ showRank();showLoc();showTreat();plot('plotdays',main.days,'loss');plot('plotruas',listSort(main.areas.rua,'prod').slice(0,10),'prod');
+ table('compare',['Indicador',prior?interval(x,y):'Base de comparação',interval(a,b),'Variação'],report.cmp.map(cells).join(''));
+ put('cmpnote',!prior?'Selecione as duas datas de comparação em ordem.':!prior.tot.calendar?'Não há movimentos no período de comparação. Sem base para calcular variações.':prior.tot.calendar!==t.calendar?'Os períodos têm quantidades diferentes de dias com movimento. Compare também a média diária e o índice de falta.':'Variação = período selecionado menos período de comparação.');
+};
+window.naAbrirTratativa=key=>{
+ const t=currentTreat.find(t=>t.key===key);if(!t)return;
+ const info=tr(t);$('modal-key').value=key;
+ put('modal-prod-info',t.product+' — '+t.desc+' | '+t.end+' | '+fmt(t.days)+' dias com falta, '+fmt(t.occ)+' ocorrências.');
+ for(const k of ['status','resp','causa','obs'])$('modal-'+k).value=info[k]||'';
+ $('modal-historico').innerHTML=(info.historico||[]).map(x=>'<div class="border-b py-2">'+esc([x.data,x.status,x.resp,x.causa,x.obs].filter(Boolean).join(' | '))+'</div>').join('')||'Nenhuma ação registrada.';
+ $('modal-tratativa').classList.remove('hidden');
+};
+window.naFecharModalTratativa=()=>$('modal-tratativa').classList.add('hidden');
+window.naSalvarTratativa=()=>{
+ const key=value('modal-key'),status=value('modal-status'),resp=value('modal-resp').trim(),causa=value('modal-causa'),obs=value('modal-obs').trim();
+ if(status==='Resolvido'&&(!causa||!obs)){alert('Para concluir, informe a causa e a ação realizada.');return}
+ const entry={data:new Date().toLocaleString('pt-BR'),status,resp,causa,obs};
+ const next={...treatments,[key]:{status,resp,causa,obs,historico:[entry,...(treatments[key]?.historico||[])]}};
+ try{localStorage.setItem('wms_na_tratativas_v1',JSON.stringify(next));treatments=next;window.naFecharModalTratativa();showTreat()}catch{alert('Não foi possível salvar a tratativa no navegador.')}
+};
+window.naAbrirHistoricoImport=async()=>{
+ await init();
+ const log=history.concat(readLocal('wms_na_imports_v1',[]).map(x=>({...x,resultado:'Base antiga · '+x.resultado})));
+ $('imports-tbody').innerHTML=log.map(t=>cells([esc(t.dataHora),esc(t.arquivo),fmt(t.validos),fmt(t.inconsist),esc(t.resultado)])).join('')||'<tr><td colspan="5">Nenhuma importação.</td></tr>';
+ $('modal-imports').classList.remove('hidden');
+};
+$('board').addEventListener('change',e=>{
+ const id=e.target.id.slice(3);
+ if(id==='mode')choose();
+ if(id==='pick')applyChoice();
+ if(id==='flt-dt-ini'||id==='flt-dt-fim'){$('mode').value='range';$('pick-wrap').hidden=true}
+ if(id==='cmp'){$('custom').hidden=value(id)!=='custom';if(!$('custom').hidden&&report){const [a,b]=compareDatesForCustom();$('from').value=a;$('to').value=b}}
+ if(id==='legacy'){refresh();choose()}
+ if(!report&&['sort','locsort','flt-status'].includes(id))return;
+ if(id==='sort'){pages.r=0;showRank();return}
+ if(id==='locsort'){pages.l=0;showLoc();return}
+ if(id==='flt-status'){pages.t=0;showTreat();return}
+ if(id==='cancel'||id==='legacy'||id.startsWith('flt-')||['scope','sector','class','mode','pick','cmp','from','to'].includes(id))window.naRenderAll();
+});
+function compareDatesForCustom(){
+ const {a,b}=report.main;if(report.prior)return [report.prior.a,report.prior.b];
+ return [shift(a,-1-(Date.parse(b)-Date.parse(a))/day),shift(a,-1)];
+}
+let typing;
+for(const k of ['flt-prod','flt-end'])$(k).addEventListener('input',()=>{clearTimeout(typing);typing=setTimeout(window.naRenderAll,250)});
+$('locbtns').querySelectorAll('button').forEach(b=>b.onclick=()=>{loc=b.dataset.loc;pages.l=0;showLoc()});
+function summary(){
+ const {main:m,filter:f}=report;
+ return [interval(m.a,m.b),f.cancel?'Com cancelados':'Sem cancelados',f.historical?'Classificação pelo histórico':'Classificação pelo período',f.rua?'Rua: '+f.rua:'',f.end?'Endereço: '+f.end:'',f.sector?'Setor: '+f.sector:'',f.product?'Produto: '+f.product:'',f.cls||'',$('legacy').checked?'Com base antiga não validada':''].filter(Boolean).join(' | ');
+}
+window.naExportarExcel=()=>{
+ if(!report)return alert('Selecione um período com dados.');
+ const wb=XLSX.utils.book_new(),{main:m,prior,ordered}=report;
+ const add=(name,rows,widths)=>{
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols']=widths.map(wch=>({wch}));
+  if(name!=='Resumo')ws['!autofilter']={ref:ws['!ref']};
+  XLSX.utils.book_append_sheet(wb,ws,name);
+ };
+ add('Resumo',[['Produtos não atendidos'],[summary()],['Indicador',prior?interval(prior.a,prior.b):'Comparação',interval(m.a,m.b),'Variação'],...report.cmp,['Produtos/dia',null,m.tot.skuMean],['Persistentes',null,m.tot.persistent],['Base do mapa (un.)',null,m.denominator],['Recorrência: dias com falta / dias solicitados. Impacto: falta / unidades solicitadas no mapa.'],['Pontual: 1–2 dias. Recorrente: 3–7. Crítico: 8+. Persistente: 5+ dias corridos.']], [35,32,32,18]);
+ const head=['Código','Produto','Classificação','Ocorrências','Dias com falta','Dias solicitados','Recorrência (%)','Máx. consecutivos','Un. solicitadas','Un. não atendidas','Impacto (p.p.)','Dias com falta na classificação','Datas com falta'];
+ const lines=ordered.map(t=>[t.key,t.desc,classes[t.level],t.occ,t.days,t.dates.size,t.rec,t.run,t.prev,t.loss,t.impact,t.history.days,[...t.fails].sort().map(br).join(', ')]);
+ const w=[15,52,23,16,16,18,18,20,18,20,18,34,70];
+ add('Ranking',[head,...lines],w);add('Críticos',[head,...lines.filter((t,i)=>ordered[i].level>=2)],w);
+ for(const [prop,title] of [['rua','Ruas'],['end','Endereços'],['setor','Setores']])add(title,[[title,'Produtos','Críticos','Ocorrências','Dias com falta','Dias solicitados','Solicitadas','Não atendidas','Índice (%)'],...listSort(m.areas[prop],'prod').map(t=>[t.key,t.prod,t.crit,t.occ,t.days,t.dates.size,t.prev,t.loss,t.rate])],[35,14,14,16,18,18,18,19,15]);
+ add('Evolução',[['Data','Solicitadas','Não atendidas','Ocorrências','Produtos','Índice (%)'],...m.days.map(t=>[t.key,t.prev,t.loss,t.occ,t.prod,t.rate])],[16,18,18,16,16,16]);
+ add('Controle de Estoque',[['Produto','Descrição','Rua','Endereço','Setor','Solicitadas','Atendidas','Falta','Ocorrências','Dias com falta','Máx. consecutivos','Datas','Status','Responsável','Causa','Ação'],...currentTreat.map(t=>[t.product,t.desc,t.rua,t.end,t.setor,t.prev,t.prev-t.loss,t.loss,t.occ,t.days,t.run,[...t.fails].sort().map(br).join(', '),tr(t).status,tr(t).resp,tr(t).causa,tr(t).obs])],[16,55,16,20,30,16,16,13,16,16,20,55,22,28,30,54]);
+ XLSX.writeFile(wb,'Produtos_Nao_Atendidos_'+m.a+'_'+m.b+'.xlsx',{compression:true});
+};
+window.naExportarPDF=()=>{
+ if(!report)return alert('Selecione um período com dados.');
+ if(!window.jspdf?.jsPDF)return alert('Biblioteca de PDF indisponível. Recarregue o app com conexão à internet.');
+ const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+ const {main:m,prior,ordered}=report,t=m.tot;
+ const ink=[21,50,92],muted=[67,87,117],red=[175,34,64],blue=[45,89,160];
+ const text=(s,x,y,size=10,bold=false,color=ink,align='left')=>{
+  doc.setTextColor(...color);doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);doc.text(String(s),x,y,{align});
+ };
+ const bar=(x,y,w,h,color)=>{doc.setFillColor(...color);doc.rect(x,y,w,h,'F')};
+ const heading=title=>{
+  bar(0,0,297,18,ink);text(title,11,11.8,15,true,[255,255,255]);text(interval(m.a,m.b),286,11.5,10,true,[255,255,255],'right');
+  text(doc.splitTextToSize(summary(),275).slice(0,2),11,24,8,false,muted);
+ };
+ const section=(title,head,body,at,opts={})=>{
+  const opening=doc.internal.getCurrentPageInfo().pageNumber;
+  text(title,11,at,11,true);
+  doc.autoTable({startY:at+3,margin:{left:11,right:11,top:34,bottom:15},head:[head],body:body.length?body:[['Sem registros']],styles:{font:'helvetica',fontSize:8.2,cellPadding:at===124?1.05:1.5,textColor:ink,overflow:'linebreak',valign:'middle'},headStyles:{fillColor:ink,textColor:255},alternateRowStyles:{fillColor:[241,246,252]},columnStyles:opts,rowPageBreak:'avoid',willDrawPage:()=>{if(doc.internal.getCurrentPageInfo().pageNumber>opening)heading(title)}});
+ };
+ const next=title=>{doc.addPage();heading(title)};
+ heading('Produtos não atendidos | Resumo gerencial');
+ const indicators=[['Solicitadas',fmt(t.prev)],['Não atendidas',fmt(t.loss)],['Índice de falta',pct(t.rate)],['Impacto no mapa',pp(t.impact)],['Média diária (un.)',fmt(t.mean,2)],['Produtos',fmt(t.prod)],['Ocorrências',fmt(t.occ)],['Críticos',fmt(t.crit)]];
+ indicators.forEach(([k,v],i)=>{let x=11+i*34.5;bar(x,32,33,17,[238,244,252]);text(k,x+2,38,8,false,muted);text(v,x+2,45,11,true,i===1||i===2?red:ink)});
+ text(fmt(t.calendar)+' dias com movimento | '+fmt(t.skuMean,2)+' produtos afetados/dia | '+fmt(t.persistent)+' críticos persistentes | Base do mapa: '+fmt(m.denominator)+' un.',11,55,9,true);
+ const plot=(title,items,key,x,color)=>{
+  text(title,x,64,10,true);const max=Math.max(1,...items.map(d=>d[key]));
+  items.forEach((d,i)=>{let y=70+i*5.5;text(d.label,x,y,8);bar(x+25,y-3,76,3.6,[234,239,246]);bar(x+25,y-3,76*d[key]/max,3.6,color);text(fmt(d[key]),x+124,y,8,true,ink,'right')});
+ };
+ let acc=new Map();
+ for(const r of m.days){const k=m.days.length<=10?r.key:periodFor('week',r.key)[0];let it=acc.get(k)||{label:br(k).slice(0,5),loss:0};it.loss+=r.loss;acc.set(k,it)}
+ const series=[...acc.values()];
+ plot(m.days.length<=10?'Não atendidas por dia (un.)':'Não atendidas por semana (un.) — início da semana',series.slice(-10),'loss',11,red);
+ plot('Ruas com mais produtos afetados',listSort(m.areas.rua,'prod').slice(0,10).map(x=>({...x,label:x.key})),'prod',155,blue);
+ section('Comparação de períodos',['Indicador',prior?interval(prior.a,prior.b):'Comparação',interval(m.a,m.b),'Diferença'],report.cmp,124);
+ const note=prior?.tot.calendar?'A variação é o resultado do período selecionado menos o anterior. Compare as médias quando os dias com movimento forem diferentes.':'Sem registros na base de comparação. A variação não pode ser calculada.';
+ text(note,11,190,8,false,muted);
+ next('Ranking dos Produtos Vilões');
+ const head=['Código','Descrição','Classe','Ocorr.','Dias / solicitados','Recorrência','Seq. máx.','Falta (un.)','Impacto'];
+ const row=p=>[p.key,p.desc,classes[p.level],fmt(p.occ),p.days+' / '+p.dates.size,pct(p.rec),fmt(p.run),fmt(p.loss),pp(p.impact)];
+ const styles={1:{cellWidth:78},2:{cellWidth:36}};
+ text('Dias com falta / dias solicitados no período. Impacto = unidades em falta / total solicitado no mapa.',11,34,9,false,muted);
+ text('Pontual: 1–2 dias. Recorrente: 3–7. Crítico: 8 ou mais. Crítico persistente: 5 ou mais dias corridos consecutivos.',11,39,9,false,muted);
+ section('Produtos com mais dias de falta (até 15)',head,listSort(ordered,'days').slice(0,15).map(row),48,styles);
+ next('Produtos críticos');
+ section('Críticos com maior perda em unidades (até 20)',head,listSort(ordered.filter(p=>p.level>=2),'loss').slice(0,20).map(row),35,styles);
+ next('Concentração por local');
+ const h=['Local','Produtos','Críticos','Ocorrências','Dias com falta','Solicitadas','Não atendidas','Índice de falta'];
+ const ar=x=>[x.key,fmt(x.prod),fmt(x.crit),fmt(x.occ),fmt(x.days),fmt(x.prev),fmt(x.loss),pct(x.rate)];
+ section('Ruas com mais produtos afetados',h,listSort(m.areas.rua,'prod').slice(0,10).map(ar),35);
+ section('Endereços com mais dias de falta',h,listSort(m.areas.end,'days').slice(0,10).map(ar),doc.lastAutoTable.finalY+10);
+ next('Setores');
+ section('Setores por índice de falta',h,listSort(m.areas.setor,'rate').map(ar),35);
+ const pos=doc.lastAutoTable.finalY+10;
+ const newPage=pos+7*(m.days.length+2)>194; if(newPage)next('Evolução diária');
+ section('Evolução diária',['Data','Solicitadas','Não atendidas','Produtos','Ocorrências','Índice de falta'],m.days.map(d=>[br(d.key),fmt(d.prev),fmt(d.loss),fmt(d.prod),fmt(d.occ),pct(d.rate)]),newPage?35:pos);
+ const count=doc.getNumberOfPages();
+ for(let n=1;n<=count;n++){doc.setPage(n);text('WMS | Ressuprimento  —  Relatório gerencial. O Excel contém o ranking e os locais completos.',11,203,8,false,muted);text(n+' / '+count,286,203,9,true,ink,'right')}
+ doc.save('Relatorio_Nao_Atendidos_'+m.a+'_'+m.b+'.pdf');
+};
 
-      let naRecords = [];
-      let naImports = [];
-      let naTratativas = {};
-      let naCharts = {};
-
-      function loadState() {
-        try { naRecords = JSON.parse(localStorage.getItem(STORAGE_RECORDS) || '[]'); } catch (e) { naRecords = []; }
-        try { naImports = JSON.parse(localStorage.getItem(STORAGE_IMPORTS) || '[]'); } catch (e) { naImports = []; }
-        try { naTratativas = JSON.parse(localStorage.getItem(STORAGE_TRATATIVAS) || '{}'); } catch (e) { naTratativas = {}; }
-      }
-      function saveState() {
-        try {
-          localStorage.setItem(STORAGE_RECORDS, JSON.stringify(naRecords));
-          localStorage.setItem(STORAGE_IMPORTS, JSON.stringify(naImports));
-          localStorage.setItem(STORAGE_TRATATIVAS, JSON.stringify(naTratativas));
-        } catch (e) {
-          console.warn('Limite de localStorage atingido:', e);
-        }
-      }
-
-      function normKey(s) {
-        return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
-      }
-
-      function findCol(headers, candidates) {
-        const mapped = headers.map(h => ({ raw: h, n: normKey(h) }));
-        for (const c of candidates) {
-          const nc = normKey(c);
-          const exact = mapped.find(m => m.n === nc);
-          if (exact) return exact.raw;
-        }
-        for (const c of candidates) {
-          const nc = normKey(c);
-          const partial = mapped.find(m => m.n.includes(nc));
-          if (partial) return partial.raw;
-        }
-        return null;
-      }
-
-      function parseDateISO(val) {
-        if (!val) return '';
-        if (typeof val === 'number' && val > 30000 && val < 70000) {
-          const d = new Date(Math.round((val - 25569) * 86400 * 1000));
-          return d.toISOString().slice(0, 10);
-        }
-        const s = String(val).trim();
-        const m1 = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
-        if (m1) return `${m1[3]}-${m1[2]}-${m1[1]}`;
-        const m2 = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-        if (m2) return `${m2[1]}-${m2[2]}-${m2[3]}`;
-        return '';
-      }
-
-      function parseNum(v) {
-        if (typeof v === 'number') return isNaN(v) ? 0 : v;
-        const s = String(v || '').trim().replace(/\./g, '').replace(',', '.');
-        const n = parseFloat(s);
-        return isNaN(n) ? 0 : n;
-      }
-
-      function extractRua(endereco, ruaColVal) {
-        if (ruaColVal && String(ruaColVal).trim()) return String(ruaColVal).trim().toUpperCase();
-        const e = String(endereco || '').trim().toUpperCase();
-        if (!e) return 'S/R';
-        const m = e.match(/^([A-Z]?\d{1,3})[\.\-\s]/);
-        if (m) return m[1];
-        return e.slice(0, 3);
-      }
-
-      function simpleHash(str) {
-        let h = 0;
-        for (let i = 0; i < str.length; i++) {
-          h = ((h << 5) - h) + str.charCodeAt(i);
-          h |= 0;
-        }
-        return 'H' + Math.abs(h).toString(36);
-      }
-
-      window.naProcessarUploadMensal = function(event) {
-        const file = event.target.files[0];
-        if (!file) return;
-        loadState();
-
-        const reader = new FileReader();
-        reader.onload = function(e) {
-          try {
-            const data = new Uint8Array(e.target.result);
-            const wb = XLSX.read(data, { type: 'array' });
-            const sheet = wb.Sheets[wb.SheetNames[0]];
-            const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-            const fb = document.getElementById('na-import-feedback');
-
-            if (!rows.length) {
-              showFeedback('error', 'Arquivo vazio ou sem linhas legíveis.');
-              event.target.value = '';
-              return;
-            }
-
-            const sig = simpleHash(file.name + '_' + file.size + '_' + rows.length);
-            if (naImports.some(i => i.sig === sig)) {
-              showFeedback('warn', `Importação duplicada bloqueada: o arquivo "${file.name}" já foi importado anteriormente.`);
-              event.target.value = '';
-              return;
-            }
-
-            const headers = Object.keys(rows[0]);
-            const colData = findCol(headers, ['data', 'dt', 'data_mapa', 'data_emissao', 'datamov']);
-            const colCod = findCol(headers, ['codigo', 'cod', 'codprod', 'produto', 'sku', 'item']);
-            const colDesc = findCol(headers, ['descricao', 'desc', 'nomeproduto', 'produto_desc']);
-            const colRua = findCol(headers, ['rua', 'corredor']);
-            const colEnd = findCol(headers, ['endereco', 'end', 'origem', 'tipoend', 'local', 'picking']);
-            const colPrev = findCol(headers, ['qtdprevista', 'qtdeped', 'solicitado', 'qtdsolicitada', 'previsto', 'qtde', 'qtd']);
-            const colAtend = findCol(headers, ['qtdatendida', 'atendido', 'separado', 'qtdseparada', 'atendida']);
-
-            let validos = 0, inconsist = 0;
-            const parsed = [];
-
-            for (const r of rows) {
-              const cod = String(colCod ? r[colCod] : '').trim();
-              const end = String(colEnd ? r[colEnd] : '').trim();
-              if (!cod || !end) {
-                inconsist++;
-                continue;
-              }
-              const dt = parseDateISO(colData ? r[colData] : '') || new Date().toISOString().slice(0, 10);
-              const desc = String(colDesc ? r[colDesc] : '').trim() || `Produto ${cod}`;
-              const rua = extractRua(end, colRua ? r[colRua] : '');
-              const prev = colPrev ? parseNum(r[colPrev]) : 1;
-              const atend = colAtend ? parseNum(r[colAtend]) : 0;
-              validos++;
-              parsed.push({ dt, cod, desc, rua, end, prev, atend });
-            }
-
-            naRecords = naRecords.concat(parsed);
-            naImports.unshift({
-              sig,
-              dataHora: new Date().toLocaleString('pt-BR'),
-              arquivo: file.name,
-              validos,
-              inconsist,
-              resultado: inconsist > 0 ? `Sucesso com ${inconsist} inconsistência(s)` : 'Sucesso (100% válido)'
-            });
-
-            saveState();
-            showFeedback('ok', `Arquivo "${file.name}" importado com sucesso! ${validos} registros válidos adicionados, ${inconsist} inconsistências ignoradas.`);
-            window.naInitAndRender();
-          } catch (err) {
-            showFeedback('error', 'Erro ao ler o arquivo Excel/CSV: ' + err.message);
-          }
-          event.target.value = '';
-        };
-        reader.readAsArrayBuffer(file);
-      };
-
-      function showFeedback(type, msg) {
-        const fb = document.getElementById('na-import-feedback');
-        if (!fb) return;
-        fb.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-800', 'bg-amber-50', 'border-amber-300', 'text-amber-800', 'bg-rose-50', 'border-rose-300', 'text-rose-800');
-        if (type === 'ok') fb.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-800');
-        else if (type === 'warn') fb.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-800');
-        else fb.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-800');
-        fb.textContent = msg;
-      }
-
-      function calcConsecutiveDays(datesSet) {
-        const sorted = Array.from(datesSet).filter(Boolean).sort();
-        if (!sorted.length) return 0;
-        let maxRun = 1, cur = 1;
-        for (let i = 1; i < sorted.length; i++) {
-          const d1 = new Date(sorted[i - 1] + 'T00:00:00');
-          const d2 = new Date(sorted[i] + 'T00:00:00');
-          const diff = Math.round((d2 - d1) / 86400000);
-          if (diff === 1) { cur++; if (cur > maxRun) maxRun = cur; }
-          else if (diff > 1) { cur = 1; }
-        }
-        return maxRun;
-      }
-
-      function getFilteredRaw() {
-        const dtIni = document.getElementById('na-flt-dt-ini')?.value || '';
-        const dtFim = document.getElementById('na-flt-dt-fim')?.value || '';
-        const rua = document.getElementById('na-flt-rua')?.value || '';
-        const end = (document.getElementById('na-flt-end')?.value || '').trim().toLowerCase();
-        const prod = (document.getElementById('na-flt-prod')?.value || '').trim().toLowerCase();
-
-        return naRecords.filter(r => {
-          if (dtIni && r.dt < dtIni) return false;
-          if (dtFim && r.dt > dtFim) return false;
-          if (rua && r.rua !== rua) return false;
-          if (end && !r.end.toLowerCase().includes(end)) return false;
-          if (prod && !(`${r.cod} ${r.desc}`).toLowerCase().includes(prod)) return false;
-          return true;
-        });
-      }
-
-      function aggregateItems(raw) {
-        const map = new Map();
-        raw.forEach(r => {
-          const isZero = r.atend < r.prev || r.atend === 0;
-          const key = `${r.cod}__${r.end}`;
-          if (!map.has(key)) {
-            map.set(key, {
-              key, cod: r.cod, desc: r.desc, rua: r.rua, end: r.end,
-              prevTotal: 0, atendTotal: 0, ocorrenciasZero: 0,
-              datesZero: new Set(), lastDate: '', histDates: []
-            });
-          }
-          const it = map.get(key);
-          it.prevTotal += r.prev;
-          it.atendTotal += r.atend;
-          if (isZero) {
-            it.ocorrenciasZero++;
-            it.datesZero.add(r.dt);
-            if (!it.lastDate || r.dt > it.lastDate) it.lastDate = r.dt;
-            it.histDates.push(r.dt);
-          }
-        });
-
-        const stFilter = document.getElementById('na-flt-status')?.value || '';
-        const diasFilter = document.getElementById('na-flt-dias')?.value || '';
-
-        const list = [];
-        map.forEach(it => {
-          if (it.ocorrenciasZero === 0) return;
-          const diasConsec = calcConsecutiveDays(it.datesZero);
-          const tr = naTratativas[it.key] || { status: 'Pendente', resp: '', causa: '', obs: '', historico: [] };
-          if (stFilter && tr.status !== stFilter) return;
-          if (diasFilter === '1' && diasConsec !== 1) return;
-          if (diasFilter === '2' && diasConsec !== 2) return;
-          if (diasFilter === '3+' && diasConsec < 3) return;
-          list.push({ ...it, diasConsec, tr });
-        });
-
-        list.sort((a, b) => b.diasConsec - a.diasConsec || b.ocorrenciasZero - a.ocorrenciasZero);
-        return list;
-      }
-
-      window.naInitAndRender = function() {
-        loadState();
-        const lastImp = naImports[0];
-        const badge = document.getElementById('na-import-status-badge');
-        if (badge) {
-          badge.textContent = lastImp ? `Última: ${lastImp.arquivo} (${lastImp.dataHora})` : 'Nenhum arquivo mensal carregado';
-        }
-        document.getElementById('na-val-validos').textContent = lastImp ? lastImp.validos : 0;
-        document.getElementById('na-val-inconsist').textContent = lastImp ? lastImp.inconsist : 0;
-        document.getElementById('na-val-imports').textContent = naImports.length;
-
-        const ruaSel = document.getElementById('na-flt-rua');
-        if (ruaSel) {
-          const cur = ruaSel.value;
-          const ruas = Array.from(new Set(naRecords.map(r => r.rua))).sort();
-          ruaSel.innerHTML = '<option value="">Todas</option>' + ruas.map(r => `<option value="${r}">${r}</option>`).join('');
-          ruaSel.value = cur;
-        }
-        window.naRenderAll();
-      };
-
-      window.naLimparFiltros = function() {
-        ['na-flt-dt-ini','na-flt-dt-fim','na-flt-rua','na-flt-end','na-flt-prod','na-flt-status','na-flt-dias'].forEach(id => {
-          const el = document.getElementById(id);
-          if (el) el.value = '';
-        });
-        window.naRenderAll();
-      };
-
-      window.naRenderAll = function() {
-        const raw = getFilteredRaw();
-        const items = aggregateItems(raw);
-
-        const totalOcorr = items.reduce((s, x) => s + x.ocorrenciasZero, 0);
-        const criticos = items.filter(x => x.diasConsec >= 3).length;
-        const reincidentes = items.filter(x => x.ocorrenciasZero >= 2).length;
-        const resolvidos = items.filter(x => x.tr.status === 'Resolvido').length;
-        const sumPrev = raw.reduce((s, r) => s + r.prev, 0);
-        const sumAtend = raw.reduce((s, r) => s + r.atend, 0);
-        const perc = sumPrev > 0 ? ((sumAtend / sumPrev) * 100).toFixed(1) : '0.0';
-
-        document.getElementById('na-kpi-ocorrencias').textContent = totalOcorr;
-        document.getElementById('na-kpi-produtos').textContent = items.length;
-        document.getElementById('na-kpi-criticos').textContent = criticos;
-        document.getElementById('na-kpi-reincidentes').textContent = reincidentes;
-        document.getElementById('na-kpi-perc').textContent = `${perc}%`;
-        document.getElementById('na-kpi-resolvidos').textContent = resolvidos;
-        document.getElementById('na-table-count').textContent = `${items.length} itens`;
-
-        const tbody = document.getElementById('na-tbody');
-        if (!items.length) {
-          tbody.innerHTML = '<tr><td colspan="10" class="px-4 py-8 text-center text-slate-400">Nenhuma ocorrência encontrada para os filtros selecionados.</td></tr>';
-        } else {
-          tbody.innerHTML = items.map(it => {
-            const critBadge = it.diasConsec >= 3
-              ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 border border-red-300">CRÍTICO ${it.diasConsec}d</span>`
-              : it.diasConsec === 2
-                ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">ATENÇÃO 2d</span>`
-                : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">1 dia</span>`;
-            const reinc = it.ocorrenciasZero >= 2 ? ' <i class="fas fa-redo-alt text-amber-600 ml-1" title="Reincidente"></i>' : '';
-            const stCls = it.tr.status === 'Resolvido' ? 'bg-emerald-100 text-emerald-800'
-              : it.tr.status === 'Pendente' ? 'bg-rose-100 text-rose-800'
-              : 'bg-indigo-100 text-indigo-800';
-            return `<tr class="hover:bg-slate-50">
-              <td class="px-3 py-2 whitespace-nowrap">${critBadge}</td>
-              <td class="px-3 py-2"><div class="font-bold text-slate-800">${it.cod}</div><div class="text-[11px] text-slate-500 truncate max-w-[210px]">${it.desc}</div></td>
-              <td class="px-3 py-2 whitespace-nowrap"><span class="font-bold text-blue-900">${it.rua}</span><div class="text-[11px] text-slate-500">${it.end}</div></td>
-              <td class="px-3 py-2 text-right whitespace-nowrap">${it.prevTotal} / <span class="font-bold text-rose-600">${it.atendTotal}</span></td>
-              <td class="px-3 py-2 text-center font-extrabold">${it.diasConsec}</td>
-              <td class="px-3 py-2 text-center font-bold">${it.ocorrenciasZero}${reinc}</td>
-              <td class="px-3 py-2 whitespace-nowrap">${it.lastDate || '-'}</td>
-              <td class="px-3 py-2 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${stCls}">${it.tr.status}</span></td>
-              <td class="px-3 py-2 text-[11px]"><div class="font-semibold text-slate-700">${it.tr.resp || '-'}</div><div class="text-slate-500 truncate max-w-[160px]">${it.tr.causa || '-'}</div></td>
-              <td class="px-3 py-2 text-center"><button onclick="window.naAbrirTratativa('${it.key.replace(/'/g,"\\'")}')" class="bg-blue-700 hover:bg-blue-800 text-white px-2.5 py-1 rounded text-[11px] font-bold">Tratar</button></td>
-            </tr>`;
-          }).join('');
-        }
-
-        renderCharts(raw);
-      };
-
-      function renderCharts(raw) {
-        if (typeof Chart === 'undefined') return;
-        const ruaZero = {}, endZero = {}, ruaPrev = {}, ruaAtend = {}, dayZero = {};
-        raw.forEach(r => {
-          const isZero = r.atend < r.prev || r.atend === 0;
-          ruaPrev[r.rua] = (ruaPrev[r.rua] || 0) + r.prev;
-          ruaAtend[r.rua] = (ruaAtend[r.rua] || 0) + r.atend;
-          if (isZero) {
-            ruaZero[r.rua] = (ruaZero[r.rua] || 0) + 1;
-            endZero[r.end] = (endZero[r.end] || 0) + 1;
-            dayZero[r.dt] = (dayZero[r.dt] || 0) + 1;
-          }
-        });
-
-        const topRuas = Object.entries(ruaZero).sort((a,b)=>b[1]-a[1]).slice(0,10);
-        const topEnds = Object.entries(endZero).sort((a,b)=>b[1]-a[1]).slice(0,10);
-        const ruasPerc = Object.keys(ruaPrev).sort().map(r => [r, ruaPrev[r] > 0 ? +((ruaAtend[r]/ruaPrev[r])*100).toFixed(1) : 0]);
-        const days = Object.entries(dayZero).sort((a,b)=>a[0].localeCompare(b[0]));
-
-        drawBar('na-chart-top-ruas', 'Ocorrências Zero', topRuas.map(x=>x[0]), topRuas.map(x=>x[1]), '#dc2626');
-        drawBar('na-chart-top-enderecos', 'Ocorrências Zero', topEnds.map(x=>x[0]), topEnds.map(x=>x[1]), '#b91c1c', true);
-        drawBar('na-chart-perc-rua', '% Atendimento', ruasPerc.map(x=>x[0]), ruasPerc.map(x=>x[1]), '#1d4ed8');
-        drawLine('na-chart-evolucao', 'Não Atendidos / Dia', days.map(x=>x[0]), days.map(x=>x[1]), '#d97706');
-      }
-
-      function drawBar(id, label, labels, data, color, horiz=false) {
-        if (naCharts[id]) naCharts[id].destroy();
-        const el = document.getElementById(id);
-        if (!el) return;
-        naCharts[id] = new Chart(el, {
-          type: 'bar',
-          data: { labels, datasets: [{ label, data, backgroundColor: color, borderRadius: 4 }] },
-          options: { indexAxis: horiz ? 'y' : 'x', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
-        });
-      }
-      function drawLine(id, label, labels, data, color) {
-        if (naCharts[id]) naCharts[id].destroy();
-        const el = document.getElementById(id);
-        if (!el) return;
-        naCharts[id] = new Chart(el, {
-          type: 'line',
-          data: { labels, datasets: [{ label, data, borderColor: color, backgroundColor: color+'22', fill: true, tension: 0.3 }] },
-          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
-        });
-      }
-
-      window.naAbrirTratativa = function(key) {
-        const items = aggregateItems(getFilteredRaw());
-        const it = items.find(x => x.key === key);
-        if (!it) return;
-        document.getElementById('na-modal-key').value = key;
-        document.getElementById('na-modal-prod-info').innerHTML = `<strong>${it.cod} - ${it.desc}</strong> | Rua: <b>${it.rua}</b> | Endereço: <b>${it.end}</b> | Dias consecutivos: <b>${it.diasConsec}</b> | Ocorrências: <b>${it.ocorrenciasZero}</b>`;
-        document.getElementById('na-modal-status').value = it.tr.status || 'Pendente';
-        document.getElementById('na-modal-resp').value = it.tr.resp || '';
-        document.getElementById('na-modal-causa').value = it.tr.causa || '';
-        document.getElementById('na-modal-obs').value = it.tr.obs || '';
-        const histEl = document.getElementById('na-modal-historico');
-        const h = it.tr.historico || [];
-        histEl.innerHTML = h.length ? h.map(x => `<div class="border-b border-slate-200 pb-1"><b>${x.data}</b> — [${x.status}] (${x.resp || 'N/I'}): ${x.causa || ''} ${x.obs || ''}</div>`).join('') : '<span class="text-slate-400">Nenhuma ação registrada ainda.</span>';
-        document.getElementById('na-modal-tratativa').classList.remove('hidden');
-      };
-
-      window.naFecharModalTratativa = function() {
-        document.getElementById('na-modal-tratativa').classList.add('hidden');
-      };
-
-      window.naSalvarTratativa = function() {
-        const key = document.getElementById('na-modal-key').value;
-        const status = document.getElementById('na-modal-status').value;
-        const resp = document.getElementById('na-modal-resp').value.trim();
-        const causa = document.getElementById('na-modal-causa').value;
-        const obs = document.getElementById('na-modal-obs').value.trim();
-
-        if (status === 'Resolvido' && (!causa || !obs)) {
-          alert('Para baixar a ocorrência como Resolvido, informe a Classificação da Causa e a Observação / Ação Realizada.');
-          return;
-        }
-        if (!naTratativas[key]) naTratativas[key] = { historico: [] };
-        naTratativas[key].status = status;
-        naTratativas[key].resp = resp;
-        naTratativas[key].causa = causa;
-        naTratativas[key].obs = obs;
-        naTratativas[key].historico = naTratativas[key].historico || [];
-        naTratativas[key].historico.unshift({ data: new Date().toLocaleString('pt-BR'), status, resp, causa, obs });
-        saveState();
-        window.naFecharModalTratativa();
-        window.naRenderAll();
-      };
-
-      window.naAbrirHistoricoImport = function() {
-        loadState();
-        const tbody = document.getElementById('na-imports-tbody');
-        tbody.innerHTML = naImports.length
-          ? naImports.map(i => `<tr><td class="px-3 py-2">${i.dataHora}</td><td class="px-3 py-2 font-semibold">${i.arquivo}</td><td class="px-3 py-2 text-center">${i.validos}</td><td class="px-3 py-2 text-center">${i.inconsist}</td><td class="px-3 py-2">${i.resultado}</td></tr>`).join('')
-          : '<tr><td colspan="5" class="px-3 py-4 text-center text-slate-400">Nenhum arquivo importado ainda.</td></tr>';
-        document.getElementById('na-modal-imports').classList.remove('hidden');
-      };
-
-      window.naExportarExcel = function() {
-        const items = aggregateItems(getFilteredRaw());
-        if (!items.length) { alert('Não há dados para exportar.'); return; }
-        const rows = items.map(it => ({
-          'Código Produto': it.cod,
-          'Descrição': it.desc,
-          'Rua': it.rua,
-          'Endereço': it.end,
-          'Qtd Prevista': it.prevTotal,
-          'Qtd Atendida': it.atendTotal,
-          'Dias Consecutivos sem Atendimento': it.diasConsec,
-          'Total de Ocorrências': it.ocorrenciasZero,
-          'Histórico de Datas (Zero)': Array.from(it.datesZero).sort().join(', '),
-          'Data Última Ocorrência': it.lastDate,
-          'Status Tratativa': it.tr.status,
-          'Responsável': it.tr.resp,
-          'Classificação da Causa': it.tr.causa,
-          'Observações / Ação': it.tr.obs
-        }));
-        const ws = XLSX.utils.json_to_sheet(rows);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, 'Nao_Atendidos_Estoque');
-        XLSX.writeFile(wb, `Relatorio_Nao_Atendidos_Controle_Estoque_${new Date().toISOString().slice(0,10)}.xlsx`);
-      };
     })();
   </script>
 
@@ -7035,8 +6971,20 @@
             </div>
           </div>
 
+          <!-- Tipo do picking de destino, independente do nível da reserva -->
+          <div class="md:col-span-2">
+            <label for="rb-flt-picking" class="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">
+              <i class="fas fa-filter text-blue-700 mr-1"></i>Tipo de picking
+            </label>
+            <select id="rb-flt-picking" onchange="rbOnChangePicking()" title="Flowrack: 10 a 99. Estanteria: 100 a 999. Todos inclui endereços sem classificação." class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-bold bg-white text-slate-800 focus:ring-2 focus:ring-blue-600 outline-none">
+              <option value="TODOS">Todos</option>
+              <option value="Flowrack">Flowrack</option>
+              <option value="Estanteria">Estanteria</option>
+            </select>
+          </div>
+
           <!-- Setor de Destino -->
-          <div class="md:col-span-3">
+          <div class="md:col-span-2">
             <label for="rb-flt-setor" class="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">
               <i class="fas fa-layer-group text-blue-700 mr-1"></i>Setor de Destino
             </label>
@@ -7045,18 +6993,18 @@
             </select>
           </div>
 
-          <!-- Colaborador Responsável (Opcional) -->
+          <!-- Colaborador (opcional) -->
           <div class="md:col-span-3">
             <label for="rb-colaborador" class="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">
-              <i class="fas fa-user text-blue-700 mr-1"></i>Colaborador Responsável (Opcional)
+              <i class="fas fa-user text-blue-700 mr-1"></i>Colaborador (opcional)
             </label>
             <input type="text" id="rb-colaborador" placeholder="Ex: João Silva" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white focus:ring-2 focus:ring-blue-600 outline-none">
           </div>
 
           <!-- Divisão por Ruas / Faixa -->
-          <div class="md:col-span-3">
+          <div class="md:col-span-2">
             <label for="rb-dividir-modo" class="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">
-              <i class="fas fa-users text-blue-700 mr-1"></i>Dividir entre Colaboradores
+              <i class="fas fa-users text-blue-700 mr-1"></i>Divisão do romaneio
             </label>
             <select id="rb-dividir-modo" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-semibold bg-white text-slate-800 focus:ring-2 focus:ring-blue-600 outline-none">
               <option value="UNICO">Gerar romaneio único</option>
@@ -7213,6 +7161,7 @@
       const state = {
         origemCard: 'somente_origem', // 'somente_origem' | 'outros'
         nivel: 'AMBOS',               // 'AMBOS' | 'ALTO' | 'BAIXO'
+        tipoPicking: 'TODOS',
         setor: 'TODOS',
         estacoesSelecionadas: new Set(),
         busca: '',
@@ -7268,6 +7217,17 @@
           nivelPos: isNaN(nivelPos) ? 9999 : nivelPos,
           raw: s
         };
+      }
+
+      // Apenas o último segmento numérico do picking, sem os zeros à esquerda.
+      function classificarTipoPicking(pickingEnd) {
+        const addr = String(pickingEnd ?? '').trim().toUpperCase();
+        const match = addr.match(/^[A-Z]+[0-9]+[-.]\d+[-.](\d{1,3})$/);
+        if (!match) return '';
+        const posicao = Number(match[1]);
+        if (posicao >= 100) return 'Estanteria';
+        if (posicao >= 10) return 'Flowrack';
+        return '';
       }
 
       function getSetorEEstacaoPicking(prod, origem, descricao, dataCtx) {
@@ -7382,6 +7342,7 @@
           const prodOriginal = String(item.produtoOriginal || prodStr);
           const origem = String(item.origem || '').trim().toUpperCase();
           const { pickingEnd, setor, estacao } = getSetorEEstacaoPicking(prodOriginal, origem, item.descricao, dataCtx);
+          const tipoPicking = classificarTipoPicking(pickingEnd);
           const opcoes = new Map();
           const codigos = new Map([[origem, item.codigoOrigem]]);
           if (origemCard === 'outros') {
@@ -7407,7 +7368,7 @@
                 ? obterCodigoLocalizador(prodStr, endereco, dataCtx.estoquePorEndereco) : loc,
               produto: prodOriginal, descricao: String(item.descricao || '-'),
               endereco, rua: infoEnd.rua, modulo: infoEnd.modulo, nivelPos: infoEnd.nivelPos,
-              nivelReserva: classificarNivelReserva(endereco), setor, estacao, pickingEnd,
+              nivelReserva: classificarNivelReserva(endereco), setor, estacao, pickingEnd, tipoPicking,
               qtdPendente: Number(item.qtd) || 0, qtdBuscar: 0, splitCount: opcoes.size
             });
           }
@@ -7476,6 +7437,7 @@
 
         const filtrados = state.itensBase.filter(it => {
           if (state.nivel !== 'AMBOS' && it.nivelReserva !== state.nivel) return false;
+          if (state.tipoPicking !== 'TODOS' && it.tipoPicking !== state.tipoPicking) return false;
           if (state.setor !== 'TODOS' && it.setor !== state.setor) return false;
           if (state.estacoesSelecionadas.size > 0 && !state.estacoesSelecionadas.has(it.estacao)) return false;
           if (busca) {
@@ -7679,6 +7641,8 @@
       window.abrirModalRomaneioBusca = function(origemCard) {
         state.origemCard = origemCard;
         state.nivel = 'AMBOS';
+        state.tipoPicking = 'TODOS';
+        document.getElementById('rb-flt-picking').value = 'TODOS';
         state.setor = 'TODOS';
         state.estacoesSelecionadas.clear();
         state.selecionadosKeys.clear();
@@ -7724,6 +7688,14 @@
           state.selecionadosKeys.clear();
           rbAplicarFiltros();
         }
+      };
+
+      window.rbOnChangePicking = function() {
+        const tipo = document.getElementById('rb-flt-picking').value;
+        if (tipo === state.tipoPicking) return;
+        state.tipoPicking = tipo;
+        state.selecionadosKeys.clear();
+        rbAplicarFiltros();
       };
 
       window.rbOnChangeSetor = function() {
@@ -7939,7 +7911,8 @@
           font(11, true);
           text(romaneioObj.relatorio ? 'PLANILHA DE SEPARAÇÃO' : 'ROMANEIO DE BUSCA NA RESERVA', m, 12);
           font(8.5, true);
-          text(fit(romaneioObj.origemCardLabel + '  |  ' + romaneioObj.nivel, 67), 144, 12, 'right');
+          const tipo = romaneioObj.tipoPicking && romaneioObj.tipoPicking !== 'TODOS' ? ' | ' + romaneioObj.tipoPicking : '';
+          text(fit(romaneioObj.origemCardLabel + '  |  ' + romaneioObj.nivel + tipo, 67), 144, 12, 'right');
           font(8);
           text(romaneioObj.dataHora, right, 12, 'right');
           font(8.2);
@@ -8274,7 +8247,9 @@
         }
         const id = (romaneioObj.barcodeRomaneio || 'SN').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 36);
         doc.save((romaneioObj.relatorio ? 'Separacao_' : 'Romaneio_Busca_') + id +
-          (romaneioObj.numero.includes(' / ') ? '_multi' : '') + (romaneioObj.lote || '') + '.pdf');
+          (romaneioObj.numero.includes(' / ') ? '_multi' : '') +
+          (romaneioObj.tipoPicking && romaneioObj.tipoPicking !== 'TODOS' ? '_' + romaneioObj.tipoPicking : '') +
+          (romaneioObj.lote || '') + '.pdf');
       }
 
       function selecionarParaExportar() {
@@ -8314,7 +8289,8 @@
         ws['!autofilter'] = { ref: ws['!ref'] };
         const wb = xlsx.utils.book_new();
         xlsx.utils.book_append_sheet(wb, ws, 'Separacao');
-        xlsx.writeFile(wb, 'Separacao_' + state.origemCard + '.xlsx');
+        const sufixo = state.tipoPicking === 'TODOS' ? '' : '_' + state.tipoPicking;
+        xlsx.writeFile(wb, 'Separacao_' + state.origemCard + sufixo + '.xlsx');
       };
 
       function emitirOuExportar(relatorio) {
@@ -8349,7 +8325,7 @@
           const numeros = Array.from(new Set(loteParadas.flatMap(p => p.itens.map(it => it.romaneioOrigem)))).filter(v => v !== '-');
           const romObj = {
             numero: numeros.join(' / ') || 'S/N', barcodeRomaneio: numeros[0] || '',
-            dataHora, origemCard: state.origemCard, origemCardLabel, nivel: state.nivel,
+            dataHora, origemCard: state.origemCard, origemCardLabel, nivel: state.nivel, tipoPicking: state.tipoPicking,
             setor: state.setor, estacao, colaborador, status: 'ABERTO',
             paradas: loteParadas, itens: itensLote, relatorio, falta: lotes.length === 1 ? selecao.falta : 0,
             lote: lotes.length > 1 ? '_' + (idx + 1) : ''
