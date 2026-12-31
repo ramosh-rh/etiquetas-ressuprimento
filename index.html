@@ -361,6 +361,9 @@
         </div>
         <p class="text-3xl font-bold text-yellow-600" id="ind-picking-res">0</p>
         <p class="text-xs text-gray-400 mt-1">Unidades Pendentes</p>
+        <button type="button" onclick="event.stopPropagation(); openWmsModal('picking_reserva')" class="mt-3 w-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold py-2 px-3 rounded-lg shadow-sm flex items-center justify-center gap-1.5">
+          <i class="fas fa-clipboard-list"></i> Romaneio de separação
+        </button>
       </div>
 
       <div class="bg-white rounded-lg shadow p-5 border-l-4 border-red-500 cursor-pointer hover:bg-red-50 transition" onclick="openWmsModal('negativo')">
@@ -2094,11 +2097,10 @@
         ultimoTimestampNuvemAplicado = agoraTs;
 
         // Filtra Saldo e Estoque Atual apenas para os produtos presentes no Ressuprimento ativo (evita estourar limite de 1MB do Firebase)
-        const produtosAtivosSet = new Set((dataRes || []).map(r => String(r['PRODUTO'] || '').trim()).filter(Boolean));
-        const saldoFiltradoNuvem = produtosAtivosSet.size > 0
-          ? (dataSaldo || []).filter(r => produtosAtivosSet.has(String(r['PRODUTO'] || '').trim()))
-          : (dataSaldo || []);
         const chavesAtivas = new Set((dataRes || []).map(r => chaveMarcaProduto(r.PRODUTO)).filter(Boolean));
+        const saldoFiltradoNuvem = chavesAtivas.size > 0
+          ? (dataSaldo || []).filter(r => chavesAtivas.has(chaveMarcaProduto(r.PRODUTO)))
+          : (dataSaldo || []);
         const estAtualFiltradoNuvem = chavesAtivas.size > 0
           ? (dataEstAtual || []).filter(r => chavesAtivas.has(chaveMarcaProduto(r.PRODUTO)))
           : (dataEstAtual || []);
@@ -2497,6 +2499,7 @@
       const statusEl = document.getElementById('global-status');
       statusEl.innerHTML = `<i class="fas fa-check-circle text-green-600"></i> ${origemMensagem}`;
       statusEl.className = "text-xs font-bold text-green-700 mr-1";
+      window.prAtualizar?.();
     }
 
     // Carregar automaticamente do cache local e sincronizar em tempo real com a nuvem (PC <-> Mobile)
@@ -3262,6 +3265,7 @@
             endereco: r['LOCALIZADOR'].toString().trim().toUpperCase(),
             tipo: (r['TIPO LOCALIZADOR'] || '').toString().trim().toUpperCase(),
             saldo: parseNum(r['SALDO']),
+            saldoInformado: /[0-9]/.test(String(r['SALDO'] ?? '')) && /^[-+]?\d[\d,.]*$/.test(String(r['SALDO'] ?? '').trim()),
             codigoLocalizador: String(r['CODIGO LOCALIZADOR'] ?? '').trim()
           });
         }
@@ -3272,6 +3276,7 @@
         let key = `${s.produto}_${s.endereco}`;
         if(!saldoAgrupado[key]) saldoAgrupado[key] = { produto: s.produto, endereco: s.endereco, tipo: s.tipo, saldo: 0 };
         saldoAgrupado[key].saldo += s.saldo;
+        if (!s.saldoInformado) saldoAgrupado[key].saldoIncompleto = true;
         const cod = s.codigoLocalizador;
         if (cod && cod !== 'N/D' && cod !== '-') {
           const reg = saldoAgrupado[key];
@@ -3332,6 +3337,7 @@
           origem,
           qtd: qtdPendente,
           saldoOrigem: origemNoSaldo?.saldo ?? null,
+          saldoReserva: origemNoSaldo && !origemNoSaldo.saldoIncompleto ? origemNoSaldo.saldo : null,
           codigoOrigem: origemNoSaldo?.codigoLocalizador || '',
           produtoOriginal: String(r['PRODUTO']).trim(),
           qtdSolicitada: qtdPedida > 0 ? qtdPedida : qtdPendente,
@@ -3741,6 +3747,8 @@
     // Expõe dados ativos para o módulo de Romaneio de Busca na Reserva
     window.__wmsGetData = () => ({
       naPickingsAtivos,
+      picking_reserva: produtosPickingRes || [],
+      chaveMarcaProduto,
       somente_origem: produtosSomenteOrigem || [],
       outros: produtosOutrosEnds || [],
       ressuprimentoGlobal: ressuprimentoGlobal || [],
@@ -3755,6 +3763,7 @@
     });
 
     window.openWmsModal = (type) => {
+      if (type === 'picking_reserva') return window.prAbrir();
       if (type === 'outros' || type === 'somente_origem') return window.abrirModalRomaneioBusca(type);
       currentModalType = type;
       const modal = document.getElementById('modal-wms-backdrop');
@@ -7206,8 +7215,316 @@ window.naExportarPDF=()=>{
     </div>
   </div>
 
+  <dialog id="pr-modal" aria-labelledby="pr-title" class="m-auto w-[96vw] max-w-7xl rounded-xl p-0 text-slate-800 shadow-2xl backdrop:bg-slate-950/60">
+    <div class="max-h-[92vh] flex flex-col bg-white">
+      <header class="flex flex-wrap items-center justify-between gap-2 bg-blue-950 text-white px-5 py-3">
+        <div>
+          <h2 class="text-lg font-extrabold" id="pr-title">Picking Reserva · Separação por setor</h2>
+          <p class="text-xs text-blue-100">Retire na reserva e entregue no picking de separação indicado.</p>
+        </div>
+        <button type="button" class="text-xl px-2" aria-label="Fechar" onclick="prFechar()">×</button>
+      </header>
+      <div class="px-4 py-3 space-y-3 border-b bg-slate-50 shrink-0 max-h-[46vh] overflow-y-auto">
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs font-bold text-slate-700">
+          <label>Setor de destino
+            <select id="pr-setor" onchange="prFiltrar()" class="mt-1 block w-full rounded-md bg-white border border-slate-300 px-2 py-2 text-sm font-normal"></select>
+          </label>
+          <label>Endereço de reserva
+            <input id="pr-reserva" type="search" list="pr-origens" placeholder="Rua ou endereço" oninput="prFiltrar()" class="mt-1 block w-full rounded-md bg-white border border-slate-300 px-2 py-2 text-sm font-normal">
+            <datalist id="pr-origens"></datalist>
+          </label>
+          <label>Picking de separação
+            <input type="search" list="pr-destinos" id="pr-destino" placeholder="Estação ou endereço" oninput="prFiltrar()" class="mt-1 block w-full rounded-md bg-white border border-slate-300 px-2 py-2 text-sm font-normal">
+            <datalist id="pr-destinos"></datalist>
+          </label>
+          <label>Situação do saldo
+            <select id="pr-saldo" class="mt-1 block w-full rounded-md border bg-white border-slate-300 px-2 py-2 font-normal text-sm" onchange="prFiltrar()">
+              <option value="">Todos os saldos</option>
+              <option value="falta">Precisa abastecer</option>
+              <option value="zerado">Zerado</option>
+              <option value="parcial">Parcial</option>
+              <option value="negativo">Negativo</option>
+              <option value="suficiente">Suficiente</option>
+              <option value="ausente">Sem informação</option>
+            </select>
+          </label>
+          <label>Produto ou romaneio
+            <input type="search" id="pr-produto" placeholder="Código, nome ou marca" oninput="prFiltrar()" class="mt-1 block w-full rounded-md bg-white border border-slate-300 px-2 py-2 text-sm font-normal">
+          </label>
+        </div>
+        <div class="flex flex-wrap gap-2 items-center justify-between text-xs">
+          <div><div class="font-bold text-blue-950" id="pr-resumo" role="status"></div>
+            <div class="text-slate-600 mt-1" id="pr-leitura"></div></div>
+          <div class="flex items-center gap-3">
+            <button type="button" onclick="prLimpar()" class="text-blue-800 font-bold">Limpar filtros</button>
+            <button type="button" onclick="prMarcar(true)" class="bg-white border rounded-md px-2 py-1 font-bold">Marcar filtrados</button>
+            <button type="button" onclick="prMarcar(false)" class="bg-white border rounded-md px-2 py-1 font-bold">Desmarcar filtrados</button>
+          </div>
+        </div>
+        <div id="pr-alerta" class="text-amber-900 text-xs font-bold hidden" role="status"></div>
+      </div>
+      <div class="flex-1 min-h-0 overflow-auto" id="pr-scroll">
+        <table class="w-full min-w-[940px] text-xs text-left">
+          <thead class="sticky top-0 bg-slate-100 text-slate-700 font-extrabold">
+            <tr><th class="p-2 text-center">Sel.</th><th class="p-2">Romaneio original</th><th class="p-2">Produto / Marca</th><th class="p-2">Retirar na reserva</th><th class="p-2 bg-emerald-100 text-emerald-900">Entregar no picking</th><th class="p-2 text-right">Saldo na reserva</th><th class="p-2 text-right">Pendente</th></tr>
+          </thead>
+          <tbody id="pr-corpo"></tbody>
+        </table>
+      </div>
+      <footer class="bg-slate-50 px-4 py-3 border-t flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <button type="button" id="pr-ant" class="border rounded px-2 py-1 disabled:opacity-40" onclick="prPagina(-1)">Anterior</button>
+          <span id="pr-pagina"></span>
+          <button type="button" id="pr-prox" class="border rounded px-2 py-1 disabled:opacity-40" onclick="prPagina(1)">Próxima</button>
+        </div>
+        <div class="flex gap-2 items-center flex-wrap">
+          <span id="pr-selecao" class="font-bold"></span>
+          <button type="button" onclick="prFechar()" class="px-3 py-2 rounded bg-slate-200 font-bold">Fechar</button>
+          <button type="button" id="pr-excel" onclick="prExcel()" class="px-3 py-2 rounded bg-green-700 text-white font-bold disabled:opacity-40">Exportar Excel</button>
+          <button type="button" id="pr-pdf" onclick="prPdf()" class="px-3 py-2 rounded bg-blue-800 text-white font-bold disabled:opacity-40">Emitir romaneio de separação (PDF)</button>
+        </div>
+      </footer>
+    </div>
+  </dialog>
+
   <script>
     (function() {
+      // Separação do Picking Reserva. Não cria buscas nem altera romaneios abertos.
+      const pr = {base:[], visiveis:[], excluidos:new Set(), pagina:1, tamanho:100};
+      const prEl = id => document.getElementById('pr-'+id);
+      const prNum = num => Number(num).toLocaleString('pt-BR');
+      const prBusca = v => String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
+      const prOrdem = new Intl.Collator('pt-BR',{numeric:true}).compare;
+      const prSomar = rows => rows.reduce((total,r)=>total+r.qtd,0);
+      const prSaldoTexto = {zerado:'Zerado',negativo:'Negativo',parcial:'Parcial',suficiente:'Suficiente',ausente:'Sem informação'};
+      const prFalta = r => ['zerado','negativo','parcial'].includes(r.status);
+      const prChave = r => JSON.stringify([r.produto,r.origem]);
+      const prSelecionados = () => pr.visiveis.filter(r=>!pr.excluidos.has(r.id));
+      function prMontarBase() {
+        const ctx=window.__wmsGetData();
+        const destinoPorProduto=new Map();
+        for (const [prod,end] of ctx.naPickingsAtivos || []) destinoPorProduto.set(ctx.chaveMarcaProduto(prod),end);
+        const registros=new Map();
+        for (const r of ctx.registrosAtendimentoConsolidados || []) {
+          const cod=ctx.chaveMarcaProduto(r.produto);
+          const k=JSON.stringify([cod,r.enderecoOrigem]);
+          registros.set(k,r);
+        }
+        const demanda=new Map(), repeticoes=new Map();
+        const base = ctx.picking_reserva.map(item=>{
+          const produto=ctx.chaveMarcaProduto(item.produtoOriginal || item.produto);
+          const origem=item.origem, cod=JSON.stringify([produto,origem]);
+          const reg=registros.get(cod);
+          const end=String(reg?.enderecoPicking && reg.enderecoPicking!=='-' ? reg.enderecoPicking : destinoPorProduto.get(produto)||'').trim().toUpperCase();
+          const destino=(!end || /XXX|^(-|N\/D|0)$/.test(end) || end===origem) ? '' : end;
+          const setor=destino ? ctx.classificarSetorPorPicking(destino,origem,'',item.descricao).setor : 'Sem destino';
+          const romaneio=String(item.romaneio??'-').trim();
+          const chaveLinha=JSON.stringify([produto,origem,romaneio]);
+          const n=repeticoes.get(chaveLinha)||0;
+          repeticoes.set(chaveLinha,n+1);
+          demanda.set(cod,(demanda.get(cod)||0)+item.qtd);
+          return {id:chaveLinha+'#'+n,produto,origem,destino,setor,romaneio,
+            codigo:String(item.produtoOriginal||produto),descricao:item.descricao,marca:item.marca||'N/D',
+            localizador:item.codigoOrigem||'N/D',saldo:item.saldoReserva,qtd:item.qtd,
+            pesquisa:prBusca([item.produtoOriginal,produto,item.descricao,item.marca,romaneio].join(' '))};
+        });
+        for (const r of base) {
+          r.pendenteEndereco=demanda.get(prChave(r));
+          r.status=r.saldo==null ? 'ausente' : r.saldo<0 ? 'negativo' : r.saldo===0 ? 'zerado' :
+            r.saldo<r.pendenteEndereco ? 'parcial' : 'suficiente';
+          r.falta=prFalta(r) ? Math.max(0,r.pendenteEndereco-Math.max(0,r.saldo)) : r.saldo==null ? null : 0;
+        }
+        base.sort((a,b)=>prOrdem(a.setor,b.setor)||prOrdem(a.origem,b.origem)||prOrdem(a.codigo,b.codigo)||prOrdem(a.romaneio,b.romaneio));
+        pr.base=base;
+        const contagem=new Map();
+        for (const r of base) contagem.set(r.setor,(contagem.get(r.setor)||0)+r.qtd);
+        const setor=prEl('setor'), atual=setor.value;
+        setor.innerHTML='<option value="">Todos os setores · '+prNum(prSomar(base))+' un.</option>'+
+          [...contagem].map(([nome,qtd])=>'<option value="'+rbEsc(nome)+'">'+rbEsc(nome)+' · '+prNum(qtd)+' un.</option>').join('');
+        setor.value=contagem.has(atual)?atual:'';
+        for (const [id,campo] of [['origens','origem'],['destinos','destino']]) {
+          const valores=[...new Set(base.map(r=>r[campo]).filter(Boolean))].sort(prOrdem);
+          prEl(id).innerHTML=valores.map(v=>'<option value="'+rbEsc(v)+'"></option>').join('');
+        }
+        const leitura=document.getElementById('saved-info-saldo')?.textContent?.trim();
+        prEl('leitura').textContent=leitura ? 'Saldo de Estoque: '+leitura : 'Saldo de Estoque: horário não informado';
+      }
+      window.prAbrir=function(){
+        pr.excluidos.clear();
+        prMontarBase();
+        window.prLimpar();
+        const dialog=prEl('modal');
+        if (!dialog.open && dialog.showModal) dialog.showModal();
+      };
+      window.prFechar=()=>prEl('modal').close();
+      window.prAtualizar=function(){
+        if(!prEl('modal')?.open) return;
+        prMontarBase();
+        window.prFiltrar();
+      };
+      window.prLimpar=function(){
+        for (const k of ['setor','reserva','destino','saldo','produto']) prEl(k).value='';
+        window.prFiltrar();
+      };
+      window.prFiltrar=function(){
+        const setor=prEl('setor').value, saldo=prEl('saldo').value;
+        const origem=prBusca(prEl('reserva').value), destino=prBusca(prEl('destino').value), produto=prBusca(prEl('produto').value);
+        pr.visiveis=pr.base.filter(r=>(!setor||r.setor===setor) && r.origem.includes(origem) && r.destino.includes(destino) &&
+          r.pesquisa.includes(produto) && (!saldo || (saldo==='falta' ? prFalta(r) : r.status===saldo)));
+        pr.pagina=1;
+        prRender();
+      };
+      window.prPagina=function(n){
+        pr.pagina=Math.max(1,Math.min(Math.ceil(pr.visiveis.length/pr.tamanho),pr.pagina+n));
+        prRender();
+      };
+      window.prMarcar=function(valor){
+        for (const r of pr.visiveis) valor?pr.excluidos.delete(r.id):pr.excluidos.add(r.id);
+        prRender();
+      };
+      window.prMarcarLinha=function(pos,valor){
+        const r=pr.visiveis[pos];
+        if(!r)return;
+        valor?pr.excluidos.delete(r.id):pr.excluidos.add(r.id);
+        prResumo();
+      };
+      function prResumo(){
+        const sel=prSelecionados();
+        const produtos=new Set(pr.visiveis.map(r=>r.produto)).size;
+        const grupos=new Map(pr.visiveis.map(r=>[prChave(r),r]));
+        const falta=[...grupos.values()].filter(prFalta).length;
+        const faltam=[...grupos.values()].reduce((n,r)=>n+(r.falta||0),0);
+        const ausente=[...grupos.values()].filter(r=>r.status==='ausente').length;
+        const semDestino=sel.filter(r=>!r.destino).length;
+        prEl('resumo').textContent=prNum(produtos)+' produto(s) • '+prNum(prSomar(pr.visiveis))+' un. pendentes • '+prNum(falta)+' pares produto/endereço com falta' + (falta?' ('+prNum(faltam)+' un.)':'');
+        const alertas=[];
+        if (ausente) alertas.push(prNum(ausente)+' sem saldo informado');
+        if (semDestino) alertas.push(prNum(semDestino)+' linha(s) sem destino: conferir antes da entrega');
+        prEl('alerta').textContent=alertas.join(' • ');
+        prEl('alerta').classList.toggle('hidden',!alertas.length);
+        prEl('selecao').textContent=prNum(sel.length)+' linha(s) • '+prNum(prSomar(sel))+' un. selecionadas';
+        prEl('pdf').disabled=prEl('excel').disabled=!sel.length;
+      }
+      function prRender(){
+        const inicial=(pr.pagina-1)*pr.tamanho;
+        const pagina=pr.visiveis.slice(inicial,inicial+pr.tamanho);
+        const paginas=Math.max(1,Math.ceil(pr.visiveis.length/pr.tamanho));
+        const totais=new Map();
+        for(const r of pr.visiveis) totais.set(r.setor,(totais.get(r.setor)||0)+r.qtd);
+        prEl('pagina').textContent=pr.pagina+' de '+paginas;
+        prEl('ant').disabled=pr.pagina<=1;
+        prEl('prox').disabled=pr.pagina>=paginas;
+        let setor='', html='';
+        pagina.forEach((r,i)=>{
+          if(r.setor!==setor){
+            setor=r.setor;
+            html+='<tr class="bg-blue-950 text-white"><th class="p-2 text-sm" colspan="7">'+rbEsc(setor)+' · '+prNum(totais.get(setor))+' un. pendentes</th></tr>';
+          }
+          const cor=r.status==='suficiente'?'text-emerald-800':r.status==='ausente'?'text-gray-600':r.status==='parcial'?'text-amber-800':'text-red-700';
+          const dest=r.destino?'<strong class="text-emerald-900">'+rbEsc(r.destino)+'</strong>':'<strong class="text-red-800">Conferir destino</strong>';
+          const saldo=r.saldo==null?'—':prNum(r.saldo);
+          html+='<tr class="border-b border-slate-200 hover:bg-slate-50">'+
+            '<td class="p-2 text-center"><input type="checkbox" class="w-4 h-4 accent-blue-800" '+(pr.excluidos.has(r.id)?'':'checked')+' aria-label="Selecionar produto '+rbEsc(r.codigo)+'" onchange="prMarcarLinha('+(inicial+i)+',this.checked)"></td>'+
+            '<td class="p-2 font-mono font-bold">'+rbEsc(r.romaneio)+'</td>'+
+            '<td class="p-2"><strong>'+rbEsc(r.codigo)+' · '+rbEsc(r.descricao)+'</strong><div class="text-slate-600">'+rbEsc(r.marca)+'</div></td>'+
+            '<td class="p-2 whitespace-nowrap"><strong class="text-slate-800 text-sm">'+rbEsc(r.origem)+'</strong><div class="text-slate-600">Loc.: '+rbEsc(r.localizador)+'</div></td>'+
+            '<td class="p-2 bg-emerald-50 text-sm whitespace-nowrap">'+dest+'</td>'+
+            '<td class="p-2 text-right whitespace-nowrap '+cor+'"><strong class="text-sm">'+saldo+'</strong><div class="font-semibold">'+prSaldoTexto[r.status]+'</div>'+
+            (prFalta(r)?'<div>Faltam '+prNum(r.falta)+' un.</div>':'')+
+            (r.pendenteEndereco!==r.qtd?'<div class="text-slate-600">Total no endereço: '+prNum(r.pendenteEndereco)+'</div>':'')+'</td>'+
+            '<td class="p-2 text-right font-extrabold text-blue-900 text-sm">'+prNum(r.qtd)+'</td></tr>';
+        });
+        prEl('corpo').innerHTML=html||'<tr><td colspan="7" class="p-8 text-center text-slate-600">Nenhuma pendência para os filtros selecionados.</td></tr>';
+        prEl('scroll').scrollTop=0;
+        prResumo();
+      }
+      window.prExcel=function(){
+        const rows=prSelecionados();
+        if(!rows.length)return;
+        const x=window.XLSX;
+        const sheet=x.utils.json_to_sheet(rows.map(r=>({
+          'Setor':r.setor,'Romaneio original':r.romaneio,'Produto':r.codigo,'Descrição':r.descricao,'Marca':r.marca,
+          'Retirar na reserva':r.origem,'Código do localizador':r.localizador,'Entregar no picking':r.destino||'CONFERIR DESTINO',
+          'Saldo atual na reserva':r.saldo??'Sem informação','Situação':prSaldoTexto[r.status],'Falta no produto/endereço':r.falta??'Sem informação',
+          'Pendente no produto/endereço':r.pendenteEndereco,'Qtd. pendente do romaneio':r.qtd,
+          'Leitura do saldo':prEl('leitura').textContent
+        })));
+        sheet['!cols']=[24,21,15,48,20,22,21,25,23,21,27,28,28,40].map(wch=>({wch}));
+        sheet['!autofilter']={ref:sheet['!ref']};
+        const wb=x.utils.book_new();
+        x.utils.book_append_sheet(wb,sheet,'Picking Reserva');
+        x.writeFile(wb,'Picking_Reserva_Pendencias.xlsx');
+      };
+      window.prPdf=function(){
+        const rows=prSelecionados();
+        if(!rows.length)return;
+        const doc=new window.jspdf.jsPDF({format:'a4',unit:'mm',compress:true});
+        const emissao=new Date().toLocaleString('pt-BR');
+        const grupos=new Map();
+        for(const r of rows){
+          if(!grupos.has(r.setor)) grupos.set(r.setor,[]);
+          grupos.get(r.setor).push(r);
+        }
+        const barra=(v,cell)=>{
+          if(!v || ['-','N/D','DIVERGENTE','S/N'].includes(v)) return;
+          try{
+            const obj={};
+            window.JsBarcode(obj,v,{format:'CODE128',displayValue:false});
+            const bits=obj.encodings.map(e=>e.data).join('');
+            const passo=Math.min(.35,(cell.width-2)/(bits.length+20));
+            if(passo<.29)return;
+            const inicio=cell.x+cell.width/2-bits.length*passo/2;
+            doc.setFillColor(0);
+            for(const run of bits.matchAll(/1+/g)) doc.rect(inicio+run.index*passo,cell.y+1.4,run[0].length*passo,7,'F');
+          }catch(e){ /* O número segue visível para conferência manual. */ }
+        };
+        let primeiro=true;
+        for(const [setor,grupo] of grupos){
+          if(!primeiro) doc.addPage();
+          primeiro=false;
+          const cabecalho=()=>{
+            doc.setTextColor(20,44,83);doc.setFont('helvetica','bold');doc.setFontSize(13);
+            doc.text('ROMANEIO DE SEPARAÇÃO • PICKING RESERVA',9,13);
+            doc.setFontSize(9);doc.text(emissao,201,13,{align:'right'});
+            doc.setFontSize(11);doc.text(setor,9,20,{maxWidth:127});
+            doc.text('Selecionado: '+prNum(prSomar(grupo))+' un.',201,20,{align:'right'});
+            doc.setFont('helvetica','normal');doc.setFontSize(8);
+            doc.text(prEl('leitura').textContent.slice(0,95),9,26);
+            doc.text('Separador: ______________________',201,26,{align:'right'});
+          };
+          doc.autoTable({
+            startY:30,margin:{top:30,left:9,right:9,bottom:15},rowPageBreak:'avoid',theme:'grid',
+            head:[['Romaneio original','Retirar na reserva / Localizador','Produto / Marca','Entregar no picking','Saldo reserva','Pend. un.']],
+            body:grupo.map(r=>[r.romaneio,r.origem+'\n'+r.localizador,r.codigo+'  '+r.descricao+'\n'+r.marca,
+              r.destino||'CONFERIR DESTINO',(r.saldo==null?'—':prNum(r.saldo))+'\n'+prSaldoTexto[r.status]+(prFalta(r)?'\nFaltam '+prNum(r.falta)+(r.qtd!==r.pendenteEndereco?' de '+prNum(r.pendenteEndereco):''):''),prNum(r.qtd)]),
+            styles:{font:'helvetica',fontSize:8,cellPadding:1.5,valign:'middle',overflow:'linebreak',textColor:[22,35,52]},
+            headStyles:{fillColor:[20,44,83],textColor:255,fontSize:7.7},
+            columnStyles:{0:{cellWidth:34,halign:'center',fontStyle:'bold'},1:{cellWidth:34,halign:'center',fontStyle:'bold'},2:{cellWidth:53},3:{cellWidth:31,fontStyle:'bold',halign:'center'},4:{cellWidth:24,halign:'right',fontStyle:'bold'},5:{cellWidth:16,halign:'right',fontStyle:'bold'}},
+            willDrawPage:cabecalho,
+            didParseCell(d){
+              if(d.section!=='body')return;
+              const r=grupo[d.row.index], col=d.column.index;
+              if(col===0||col===1){d.cell.styles.cellPadding={top:9.5,bottom:1,left:1,right:1};d.cell.styles.fillColor=[255,255,255];}
+              if(col===3){d.cell.styles.fillColor=r.destino?[235,249,242]:[255,237,225];d.cell.styles.textColor=r.destino?[0,85,55]:[160,44,25];}
+              if(col===4 && prFalta(r))d.cell.styles.textColor=[165,46,18];
+            },
+            didDrawCell(d){
+              if(d.section==='body' && d.column.index<2){
+                const r=grupo[d.row.index];
+                barra(d.column.index===0?r.romaneio:r.localizador,d.cell);
+              }
+            }
+          });
+        }
+        const paginas=doc.getNumberOfPages();
+        for(let i=1;i<=paginas;i++){
+          doc.setPage(i);doc.setFontSize(8);doc.setTextColor(60,70,85);doc.setFont('helvetica','normal');
+          doc.text('Saldo e falta por produto/endereço em todos os romaneios. Não somar valores repetidos.',9,289);
+          doc.text('Página '+i+' / '+paginas,201,289,{align:'right'});
+        }
+        doc.save('Romaneio_Separacao_Picking_Reserva.pdf');
+      };
+
       const STORAGE_RB_ROTAS = 'wms_rb_rotas_v1';
       const STORAGE_RB_ROMANEIOS = 'wms_rb_romaneios_v1';
       const PAGE_SIZE = 100;
