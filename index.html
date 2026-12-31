@@ -2089,12 +2089,13 @@
         const saldoFiltradoNuvem = produtosAtivosSet.size > 0
           ? (dataSaldo || []).filter(r => produtosAtivosSet.has(String(r['PRODUTO'] || '').trim()))
           : (dataSaldo || []);
-        const estAtualFiltradoNuvem = produtosAtivosSet.size > 0
-          ? (dataEstAtual || []).filter(r => produtosAtivosSet.has(String(r['PRODUTO'] || '').trim()))
+        const chavesAtivas = new Set((dataRes || []).map(r => chaveMarcaProduto(r.PRODUTO)).filter(Boolean));
+        const estAtualFiltradoNuvem = chavesAtivas.size > 0
+          ? (dataEstAtual || []).filter(r => chavesAtivas.has(chaveMarcaProduto(r.PRODUTO)))
           : (dataEstAtual || []);
 
         // Enxuga apenas as colunas necessárias para os cálculos e etiquetas ficarem ultra-leves na nuvem
-        const colsRes = ['PRODUTO', 'ENDERECO', 'ROMANEIO', 'DESCRICAO', 'QTDE PEDIDA', 'QTDE ATENDIDA', 'SALDO PENDENTE', 'QTDE N ATENDIDA', 'QTDE PEDIDA CX', 'QTDE ATENDIDA CX', 'MOVIMENTO', 'MAPA', 'QTD'];
+        const colsRes = ['PRODUTO', 'ENDERECO', 'ROMANEIO', 'DESCRICAO', 'QTDE PEDIDA', 'QTDE ATENDIDA', 'SALDO PENDENTE', 'QTDE N ATENDIDA', 'QTDE PEDIDA CX', 'QTDE ATENDIDA CX', 'MOVIMENTO', 'MAPA', 'QTD', 'MARCA'];
         const colsSaldo = ['PRODUTO', 'LOCALIZADOR', 'TIPO LOCALIZADOR', 'PICKING', 'SALDO', 'LOTE', 'VALIDADE', 'CODIGO LOCALIZADOR'];
         const colsEst = ['PRODUTO', 'PICKING', 'SALDO', 'MARCA'];
 
@@ -2107,7 +2108,11 @@
         });
 
         const pacote = {
-          res: serializarLinhasPlanilha(filtrarCols(dataRes, colsRes)),
+          res: serializarLinhasPlanilha(filtrarCols(dataRes, colsRes).map(r => {
+            const marca = resolverMarcaProduto(r.PRODUTO, r.MARCA);
+            if (marca !== 'N/D') r.MARCA = marca;
+            return r;
+          })),
           saldo: serializarLinhasPlanilha(filtrarCols(saldoFiltradoNuvem, colsSaldo)),
           estAtual: serializarLinhasPlanilha(filtrarCols(estAtualFiltradoNuvem, colsEst)),
           metaRes,
@@ -2298,6 +2303,37 @@
 
     const normalizarChave = (chave) => chave ? chave.toString().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase() : '';
 
+    // Fabricante = MARCA do estoque. Normaliza apenas a chave de consulta, não o código impresso.
+    let catalogoMarcasLocal = new Map();
+    let marcasAtivas = new Map();
+    function chaveMarcaProduto(codigo) {
+      const texto = String(codigo ?? '').replace(/[\s\u200B-\u200D\uFEFF]/g, '').toUpperCase();
+      const digitos = texto.replace(/[.,]0+$/, '');
+      return /^\d+$/.test(digitos) ? digitos.replace(/^0+(?=\d)/, '') : texto;
+    }
+    function marcaValida(valor) {
+      const nome = String(valor ?? '').replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
+      return /^(?:N\s*\/?\s*D|N\/A|NULL|UNDEFINED|[-–—]+|0)$/i.test(nome) ? '' : nome;
+    }
+    function indexarMarcas(linhas) {
+      const indice = new Map();
+      for (const linha of linhas || []) {
+        const chave = chaveMarcaProduto(linha.PRODUTO);
+        const marca = marcaValida(linha.MARCA);
+        if (chave && marca) indice.set(chave, marca);
+      }
+      return indice;
+    }
+    function resolverMarcaProduto(codigo, alternativa) {
+      const chave = chaveMarcaProduto(codigo);
+      return marcasAtivas.get(chave) || catalogoMarcasLocal.get(chave) || marcaValida(alternativa) || 'N/D';
+    }
+    // Um pacote da nuvem contém apenas os produtos do mapa. Não substituir o catálogo local por esse recorte.
+    async function guardarCatalogoMarcas(linhas) {
+      catalogoMarcasLocal = indexarMarcas(linhas);
+      await salvarCachePlanilha('catalogo_marcas_local', Array.from(catalogoMarcasLocal));
+    }
+
     function parseNum(val) {
       if (val === null || val === undefined || val === '') return 0;
       if (typeof val === 'number') return val;
@@ -2459,6 +2495,9 @@
       const cacheRes = await lerCachePlanilha("ultima_ressup");
       const cacheSaldo = await lerCachePlanilha("ultimo_saldo");
       const cacheEstAtual = await lerCachePlanilha("ultimo_estoque_atual");
+      const catalogoSalvo = await lerCachePlanilha('catalogo_marcas_local');
+      if (Array.isArray(catalogoSalvo)) catalogoMarcasLocal = new Map(catalogoSalvo);
+      else if (cacheEstAtual?.rows?.length) await guardarCatalogoMarcas(cacheEstAtual.rows);
       const cacheMetaTs = await lerCachePlanilha("ultimo_cloud_ts");
       if (cacheMetaTs) ultimoTimestampNuvemAplicado = cacheMetaTs;
 
@@ -2554,6 +2593,8 @@
 
     document.getElementById('btn-limpar-cache').addEventListener('click', async () => {
       await limparTodoCache();
+      catalogoMarcasLocal.clear();
+      marcasAtivas.clear();
       try {
         await deleteDoc(doc(db, CLOUD_COLLECTION, CLOUD_DOC_ID));
         await deleteDoc(doc(db, CLOUD_COLLECTION, "lista_etiquetas_ativa"));
@@ -2624,6 +2665,11 @@
         let dataEstAtual = [], metaEstAtual = null;
         if (fileEstAtual) {
           dataEstAtual = await lerPlanilhaUnificada(fileEstAtual);
+          if (dataEstAtual.length && !dataEstAtual.some(r => 'PRODUTO' in r && 'MARCA' in r)) {
+            showGlobalAlert('Estoque Atual: confira as colunas Produto e Marca na primeira aba.', 'erro');
+            return;
+          }
+          await guardarCatalogoMarcas(dataEstAtual);
           metaEstAtual = { nome: fileEstAtual.name, dataHora: agoraStr };
           await salvarCachePlanilha("ultimo_estoque_atual", { rows: dataEstAtual, meta: metaEstAtual });
         } else if (cacheEstAtual && cacheEstAtual.rows) {
@@ -3184,14 +3230,7 @@
       produtosPickingRes = [];
       produtosSaldoNegativo = [];
 
-      const marcaPorProduto = new Map();
-      (Array.isArray(normEstoqueAtual) ? normEstoqueAtual : []).forEach(r => {
-        const prodNum = parseNum(r['PRODUTO']);
-        const marcaVal = String(r['MARCA'] || '').trim().toUpperCase();
-        if (prodNum && marcaVal && marcaVal !== 'N/D' && marcaVal !== '-') {
-          marcaPorProduto.set(prodNum, marcaVal);
-        }
-      });
+      marcasAtivas = indexarMarcas(normEstoqueAtual);
 
       let totais = { mapas: new Set(), acessos: 0, volumes: 0, caixas: 0, pedido: 0, atendido: 0, pendente: 0 };
       let units = { origem: 0, outros: 0, picking_res: 0, negativo: 0 };
@@ -3264,7 +3303,7 @@
         let saldoNegativoLocais = saldosProd.filter(s => (s.tipo.includes("PICKING") || s.tipo.includes("SEPARACAO")) && s.saldo < 0)
                                             .map(s => ({ endereco: s.endereco, qtd: s.saldo }));
 
-        const marcaProd = marcaPorProduto.get(prod) || String(r['MARCA'] || '').trim().toUpperCase() || 'N/D';
+        const marcaProd = resolverMarcaProduto(r.PRODUTO, r.MARCA);
 
         let baseItem = {
           romaneio,
@@ -3691,6 +3730,7 @@
       registrosAtendimentoConsolidados: typeof registrosAtendimentoConsolidados !== 'undefined' ? registrosAtendimentoConsolidados : [],
       classificarSetorPorPicking: typeof classificarSetorPorPicking === 'function' ? classificarSetorPorPicking : null,
       isPickingReserva: typeof isPickingReserva === 'function' ? isPickingReserva : null,
+      resolverMarcaProduto,
       parseNum: typeof parseNum === 'function' ? parseNum : (v => Number(v) || 0),
       showGlobalAlert: typeof showGlobalAlert === 'function' ? showGlobalAlert : ((m) => alert(m))
     });
@@ -5006,15 +5046,10 @@
 
       // 1A. Indexar planilha auxiliar ESTOQUE ATUAL (Fallback de Picking e Marca)
       const pickingEstoqueAtualPorProd = new Map();
-      const marcaPorProdutoAtend = new Map();
+      marcasAtivas = indexarMarcas(ultimaBaseEstoqueAtual);
       ultimaBaseEstoqueAtual.forEach(row => {
         const prodId = String(row['PRODUTO'] || '').trim();
         if (!prodId) return;
-
-        const marcaVal = String(row['MARCA'] || '').trim().toUpperCase();
-        if (marcaVal && marcaVal !== 'N/D' && marcaVal !== '-') {
-          marcaPorProdutoAtend.set(prodId, marcaVal);
-        }
 
         const pkRaw = String(row['PICKING'] || '').trim().toUpperCase();
         const saldoEst = parseNum(row['SALDO']);
@@ -5121,6 +5156,7 @@
             romaneiosSet: new Set(),
             romaneiosPendentesMap: new Map(),
             produto: prodId,
+            marca: marcaValida(row.MARCA),
             descricao: desc,
             enderecoOrigem: enderecoOrigem || '-',
             qtdSolicitada: 0,
@@ -5194,7 +5230,7 @@
           romaneioPendente: romaneioPendenteStr,
           produto: item.produto,
           descricao: item.descricao,
-          marca: marcaPorProdutoAtend.get(item.produto) || 'N/D',
+          marca: resolverMarcaProduto(item.produto, item.marca),
           enderecoOrigem: item.enderecoOrigem,
           enderecoPicking: enderecoPicking || '-',
           todosPickings: todosPickingsStr,
@@ -7029,7 +7065,7 @@ window.naExportarPDF=()=>{
             </div>
           </div>
           <div class="lg:col-span-4 flex items-center gap-2">
-            <input type="text" id="rb-flt-busca" oninput="rbAplicarFiltros()" placeholder="Produto, romaneio ou endereço..." class="flex-1 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-blue-600 outline-none">
+            <input type="text" id="rb-flt-busca" oninput="rbAplicarFiltros()" placeholder="Produto, fabricante, romaneio ou endereço..." class="flex-1 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-blue-600 outline-none">
             <button type="button" onclick="rbAtualizarPendenciasAntesEmissao()" title="Atualizar dados e remover itens já atendidos" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg shrink-0 flex items-center gap-1">
               <i class="fas fa-sync-alt"></i> Conferir
             </button>
@@ -7068,6 +7104,7 @@ window.naExportarPDF=()=>{
         <span id="rb-aviso-opcoes">Origem: apenas para consulta. Marque os endereços alternativos onde a equipe pode buscar o produto.</span>
         <span id="rb-resumo-separacao" class="font-bold"></span>
       </div>
+      <div id="rb-aviso-marcas" role="status" class="hidden text-xs px-4 py-1.5 bg-amber-50 text-amber-900 font-semibold"></div>
       <!-- Tabela Paginada (suporta 80 mil+ registros sem travar o navegador) -->
       <div class="flex-1 overflow-y-auto bg-white">
         <table class="w-full text-xs text-left border-collapse">
@@ -7078,7 +7115,7 @@ window.naExportarPDF=()=>{
               <th class="p-2.5">Romaneio</th>
               <th class="p-2.5">Localizador</th>
               <th class="p-2.5">Produto</th>
-              <th class="p-2.5">Descrição</th>
+              <th class="p-2.5">Descrição / Fabricante</th>
               <th class="p-2.5">End. reserva</th>
               <th class="p-2.5 text-center">Nível</th>
               <th class="p-2.5">Setor Destino</th>
@@ -7134,6 +7171,23 @@ window.naExportarPDF=()=>{
       </div>
     </div>
   </div>
+
+  <dialog id="rb-lista-numeros" class="m-auto rounded-xl w-[94vw] max-w-xl p-0 text-slate-800 shadow-xl backdrop:bg-black/60">
+    <div class="p-5 space-y-3">
+      <div class="flex items-center justify-between gap-4">
+        <h3 class="text-lg font-bold text-blue-950">Romaneios originais para abrir a busca</h3>
+        <button type="button" class="text-2xl" aria-label="Fechar" onclick="document.getElementById('rb-lista-numeros').close()">×</button>
+      </div>
+      <div class="text-sm font-semibold" id="rb-lista-info"></div>
+      <textarea id="rb-lista-texto" aria-label="Números dos romaneios originais" readonly class="w-full border border-slate-300 rounded-md px-3 py-2 text-base font-mono bg-slate-50" rows="8" spellcheck="false"></textarea>
+      <div class="text-xs text-slate-600" id="rb-lista-aviso" role="status"></div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="rbCopiarNumeros()" class="rounded-lg px-3 py-2 font-bold bg-blue-800 text-white text-sm">Copiar números</button>
+        <button type="button" onclick="rbBaixarNumeros()" class="rounded-lg px-3 py-2 font-bold bg-red-700 text-white text-sm">Baixar lista em PDF</button>
+        <button type="button" onclick="document.getElementById('rb-lista-numeros').close()" class="rounded-lg px-3 py-2 font-bold bg-slate-200 text-sm">Fechar</button>
+      </div>
+    </div>
+  </dialog>
 
   <!-- MODAL: ACOMPANHAMENTO DE ROMANEIOS ABERTOS E FINALIZADOS -->
   <div id="modal-rb-acompanhamento" class="fixed inset-0 bg-black/65 hidden justify-center items-center z-[60] p-4">
@@ -7362,7 +7416,7 @@ window.naExportarPDF=()=>{
             const infoEnd = extrairRuaEPosicao(endereco);
             const loc = codigos.get(endereco) || obterCodigoLocalizador(prodOriginal, endereco, dataCtx.estoquePorEndereco);
             base.push({
-              key: i + '_' + j++, grupo: i, origem, saldo, marca: item.marca || 'N/D',
+              key: i + '_' + j++, grupo: i, origem, saldo, marca: dataCtx.resolverMarcaProduto(prodOriginal, item.marca),
               romaneioOrigem: String(item.romaneio ?? '').trim() || '-',
               codigoLocalizador: loc === 'N/D' && prodOriginal !== prodStr
                 ? obterCodigoLocalizador(prodStr, endereco, dataCtx.estoquePorEndereco) : loc,
@@ -7443,6 +7497,7 @@ window.naExportarPDF=()=>{
           if (busca) {
             const match = it.produto.toUpperCase().includes(busca) ||
                           it.descricao.toUpperCase().includes(busca) ||
+                          it.marca.toUpperCase().includes(busca) ||
                           it.endereco.toUpperCase().includes(busca) ||
                           it.estacao.toUpperCase().includes(busca) ||
                           it.romaneioOrigem.toUpperCase().includes(busca) ||
@@ -7476,6 +7531,10 @@ window.naExportarPDF=()=>{
       };
 
       function atualizarKPIsERender() {
+        const semMarca = new Set(state.itensFiltrados.filter(it => it.marca === 'N/D').map(it => it.produto));
+        const aviso = document.getElementById('rb-aviso-marcas');
+        aviso.classList.toggle('hidden', !semMarca.size);
+        aviso.textContent = semMarca.size ? semMarca.size + ' produto(s) sem marca nos filtros atuais. Confira o código e a coluna Marca em 3. Estoque Atual (Picking) e processe a base.' : '';
         const selItems = state.itensFiltrados.filter(i => state.selecionadosKeys.has(i.key));
         const baseKpi = selItems;
         state.resumoProdutos = new Map();
@@ -7533,8 +7592,9 @@ window.naExportarPDF=()=>{
           const resumo = state.resumoProdutos.get(it.produto) || {qtd:0, end:new Set()};
           const title = `<tr><td colspan="9" class="pt-3 px-1 pb-0 bg-white">
             <div class="bg-blue-950 text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2 rounded-t-md">
-              <div class="flex items-center gap-3"><strong class="text-base">${rbEsc(it.produto)}</strong>
-                <span class="text-sm font-semibold">${rbEsc(it.descricao)}</span></div>
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0"><strong class="text-base">${rbEsc(it.produto)}</strong>
+                <span class="text-sm font-semibold">${rbEsc(it.descricao)}</span>
+                <span class="font-bold text-xs text-amber-200">Fabricante: ${rbEsc(it.marca)}</span></div>
               <span class="text-xs">${rbEsc(it.setor)} · Picking: ${rbEsc(it.pickingEnd)}</span>
               <strong class="text-sm">Separar: ${resumo.qtd.toLocaleString('pt-BR')} un.</strong>
             </div>
@@ -7621,7 +7681,7 @@ window.naExportarPDF=()=>{
             <td class="p-2 font-mono font-bold whitespace-nowrap">${rbEsc(it.codigoLocalizador)}</td>
             <td class="p-2 font-bold text-blue-950">${inicio ? rbEsc(it.produto) : ''}</td>
             <td class="p-2 text-slate-700 min-w-[145px] max-w-[220px]">
-              ${inicio ? `<div class="font-semibold">${rbEsc(it.descricao)}</div>` : ''}
+              ${inicio ? `<div class="font-semibold">${rbEsc(it.descricao)}</div><div class="text-xs text-indigo-800 font-bold">Fabricante: ${rbEsc(it.marca)}</div>` : ''}
               <div class="text-[10px] text-slate-500">Origem: ${rbEsc(it.origem)}</div>
             </td>
             <td class="p-2 font-mono font-black text-blue-950 whitespace-nowrap">${rbEsc(it.endereco)}${splitInfo}</td>
@@ -7888,7 +7948,7 @@ window.naExportarPDF=()=>{
         const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
         const m = 9, right = 201, bottom = 282, rowMin = 13.2;
         const porProduto = romaneioObj.origemCard === 'outros';
-        const headers = ['Romaneio original', 'Localizador', 'Produto / Descrição', 'Reserva / Picking', 'Saldo', 'Separar', 'Encontr.', 'N. loc.'];
+        const headers = ['Romaneio original', 'Localizador', 'Produto / Fabricante', 'Reserva / Picking', 'Saldo', 'Separar', 'Encontr.', 'N. loc.'];
         const widths = [37, 34, 40, 32, 13, 13, 14, 9];
         const x = [m];
         widths.forEach(w => x.push(x[x.length - 1] + w));
@@ -7983,7 +8043,7 @@ window.naExportarPDF=()=>{
           for (const it of parada.itens) {
             let grupo = grupos[grupos.length - 1];
             if (!porProduto || !grupo || grupo.produto !== it.produto) {
-              grupo = { produto: it.produto, descricao: it.descricao, linhas: [], total: 0 };
+              grupo = { produto: it.produto, descricao: it.descricao, marca: it.marca, linhas: [], total: 0 };
               grupos.push(grupo);
             }
             grupo.total += it.qtdBuscar;
@@ -8011,8 +8071,10 @@ window.naExportarPDF=()=>{
           const product = doc.splitTextToSize(clean(grupo.produto) || '-', widths[2] - 2.5);
           font(8);
           const desc = doc.splitTextToSize(clean(grupo.descricao) || '-', widths[2] - 2.5);
+          font(7.7, true);
+          const marca = doc.splitTextToSize('Fab.: ' + (clean(grupo.marca) || 'N/D'), widths[2] - 2.5);
           const subtotal = porProduto && grupo.linhas.length > 1;
-          const productH = 2.4 + (product.length + desc.length) * 3.55 + (subtotal ? 4.5 : 0);
+          const productH = 2.4 + (product.length + desc.length + marca.length) * 3.55 + (subtotal ? 4.5 : 0);
           const first = grupo.linhas[0];
           first.height = Math.max(first.height, productH);
           const fullH = grupo.linhas.reduce((acc, r) => acc + r.height + r.extra, 0);
@@ -8042,10 +8104,12 @@ window.naExportarPDF=()=>{
               product.forEach((s, i) => text(s, x[2] + 1.2, y + 4.1 + i * 3.55));
               font(8);
               desc.forEach((s, i) => text(s, x[2] + 1.2, y + 4.1 + (i + product.length) * 3.55));
+              font(7.7, true);
+              marca.forEach((s, i) => text(s, x[2] + 1.2, y + 4.1 + (i + product.length + desc.length) * 3.55));
               if (subtotal) {
                 font(7.6, true);
                 text('Total a separar: ' + grupo.total.toLocaleString('pt-BR'), x[2] + 1.2,
-                  y + 5.1 + (product.length + desc.length) * 3.55);
+                  y + 5.1 + (product.length + desc.length + marca.length) * 3.55);
               }
             } else {
               doc.setFillColor(239, 245, 251);
@@ -8149,7 +8213,7 @@ window.naExportarPDF=()=>{
           for (const g of grupos.values()) {
             const it = g.item;
             font(11,true);
-            const prod = doc.splitTextToSize(clean(it.produto) + '  |  ' + clean(it.descricao), 142);
+            const prod = doc.splitTextToSize(clean(it.produto) + '  |  ' + clean(it.descricao) + '  |  Fab.: ' + (clean(it.marca) || 'N/D'), 142);
             font(8.3);
             const pick = doc.splitTextToSize('Picking de destino: ' + (it.pickingEnd || '-'), 142);
             const headerH = 5.2 + prod.length * 4.6 + pick.length * 3.6;
@@ -8293,6 +8357,68 @@ window.naExportarPDF=()=>{
         xlsx.writeFile(wb, 'Separacao_' + state.origemCard + sufixo + '.xlsx');
       };
 
+      let listaAtual;
+      function mostrarLista(lista) {
+        listaAtual = lista;
+        const dialog = document.getElementById('rb-lista-numeros');
+        document.getElementById('rb-lista-info').textContent = lista.origemCardLabel + ' • ' + lista.numeros.length + ' número(s) distinto(s) • ' + lista.lotes + ' lote(s)';
+        document.getElementById('rb-lista-texto').value = lista.numeros.join('\n');
+        document.getElementById('rb-lista-aviso').textContent = lista.semNumero ? 'Atenção: há itens sem número de romaneio original. Confira a planilha de ressuprimento.' : '';
+        if (dialog.showModal && !dialog.open) dialog.showModal();
+      }
+      window.rbCopiarNumeros = async function() {
+        const campo = document.getElementById('rb-lista-texto');
+        if (!campo.value) return;
+        let copiado = false;
+        try { await navigator.clipboard.writeText(campo.value); copiado = true; }
+        catch (_) {
+          campo.focus(); campo.select();
+          try { copiado = document.execCommand('copy'); } catch (_) {}
+        }
+        document.getElementById('rb-lista-aviso').textContent = copiado ? 'Números copiados.' : 'Pressione Ctrl+C para copiar os números selecionados.';
+      };
+      window.rbBaixarNumeros = function() {
+        const {numeros, origemCardLabel, dataHora, lotes, semNumero} = listaAtual;
+        if (!numeros.length) return;
+        const doc = new window.jspdf.jsPDF({unit:'mm', format:'a4', compress:true});
+        const paginas = Math.ceil(numeros.length / 36);
+        for (let p = 0; p < paginas; p++) {
+          if (p) doc.addPage();
+          doc.setTextColor(19,40,78);
+          doc.setFont('helvetica','bold'); doc.setFontSize(15);
+          doc.text('Romaneios originais para abrir a busca', 10, 15);
+          doc.setFont('helvetica','normal'); doc.setFontSize(10);
+          doc.text(origemCardLabel + '  |  ' + dataHora + '  |  ' + numeros.length + ' romaneio(s)  |  ' + lotes + ' lote(s)', 10, 22);
+          if (semNumero) doc.text('Atenção: há itens sem romaneio original. Confira a planilha de ressuprimento.',10,28);
+          doc.setFillColor(0); doc.setDrawColor(192,204,218);
+          numeros.slice(36*p,36*p+36).forEach((id,i) => {
+            const x=10 + i%3*64, y=32 + Math.floor(i/3)*20.5;
+            doc.rect(x,y,62,19);
+            let barras = false;
+            try {
+              const target = {};
+              window.JsBarcode(target,id,{format:'CODE128',displayValue:false});
+              const bits = target.encodings.map(e=>e.data).join('');
+              const step = Math.min(.35,56/(bits.length+20));
+              if (step>=.29) {
+                for (const run of bits.matchAll(/1+/g)) doc.rect(x+31-bits.length*step/2+run.index*step,y+2,run[0].length*step,8,'F');
+                barras = true;
+              }
+            } catch (_) {}
+            doc.setFont('helvetica','bold'); doc.setFontSize(13);
+            doc.setFontSize(Math.min(13,13*56/doc.getTextWidth(id)));
+            doc.text(id,x+31,y+(barras?16:11),{align:'center'});
+          });
+          doc.setFontSize(9); doc.text('Página ' + (p+1) + ' / ' + paginas,199,288,{align:'right'});
+        }
+        doc.save('Lista_Romaneios_' + numeros[0].replace(/[^a-z0-9_-]/gi,'_') + '.pdf');
+      };
+      window.rbReverNumeros = function(idx) {
+        const r = state.romaneios[idx];
+        const numeros = Array.from(new Set(r.numero.split(' / ').filter(v=>v && !['-','S/N','N/D'].includes(v.toUpperCase()))));
+        mostrarLista({...r,numeros,lotes:1,semNumero:!numeros.length});
+      };
+
       function emitirOuExportar(relatorio) {
         const selecao = selecionarParaExportar();
         if (!selecao) return;
@@ -8314,11 +8440,13 @@ window.naExportarPDF=()=>{
         const estacao = state.estacoesSelecionadas.size ? Array.from(state.estacoesSelecionadas).join(', ') : 'Todas';
         const origemCardLabel = state.origemCard === 'outros' ? 'Com Outros Endereços' : 'Somente na Origem';
         let emitidos = 0;
+        const numerosImpressos = new Set();
+        let semNumero = false;
         lotes.forEach((loteParadas, idx) => {
           const ativos = loteParadas.map(p => ({...p, itens: p.itens.filter(it => it.qtdBuscar > 0)})).filter(p => p.itens.length);
           const itensLote = ativos.flatMap(p => p.itens.map(it => ({
             romaneioOrigem: it.romaneioOrigem, codigoLocalizador: it.codigoLocalizador,
-            produto: it.produto, descricao: it.descricao, endereco: it.endereco, origem: it.origem,
+            produto: it.produto, descricao: it.descricao, marca: it.marca, endereco: it.endereco, origem: it.origem,
             qtdPendente: it.qtdPendente, qtdBuscar: it.qtdBuscar,
             qtdEncontrada: null, statusBusca: 'PENDENTE'
           })));
@@ -8331,13 +8459,23 @@ window.naExportarPDF=()=>{
             lote: lotes.length > 1 ? '_' + (idx + 1) : ''
           };
           renderizarPDFRomaneio(romObj);
+          for (const parada of loteParadas) for (const it of parada.itens) {
+            const id = String(it.romaneioOrigem ?? '').trim();
+            if (!id || ['-','S/N','N/D'].includes(id.toUpperCase())) semNumero = true;
+            else numerosImpressos.add(id);
+          }
           if (!relatorio && itensLote.length) {
             state.romaneios.unshift({ ...romObj, paradas: ativos });
             emitidos++;
           }
         });
+        if (!lotes.length) return;
+        const lista = { numeros: Array.from(numerosImpressos), lotes: lotes.length, origemCardLabel, dataHora, semNumero };
+        if (!relatorio) saveRomaneios();
+        mostrarLista(lista);
+        try { window.rbBaixarNumeros(); }
+        catch (_) { document.getElementById('rb-lista-aviso').textContent += ' Use Baixar lista em PDF para tentar novamente.'; }
         if (relatorio) return;
-        saveRomaneios();
         atualizarKPIsERender();
         const dataCtx = window.__wmsGetData ? window.__wmsGetData() : null;
         if (dataCtx && dataCtx.showGlobalAlert) {
@@ -8366,11 +8504,12 @@ window.naExportarPDF=()=>{
             return `<div class="border border-slate-200 rounded-lg overflow-hidden">
               <div class="bg-slate-50 px-4 py-2.5 flex flex-wrap justify-between items-center gap-2 border-b">
                 <div>
-                  <span class="font-mono font-black text-blue-950">${r.numero}</span>
+                  <span class="font-mono font-black text-blue-950">${rbEsc(r.numero)}</span>
                   <span class="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full ${stClass}">${r.status}</span>
                   <span class="ml-2 text-xs text-slate-500">${r.dataHora} • ${r.origemCardLabel} • ${r.nivel} • ${r.setor}</span>
                 </div>
                 <div class="flex items-center gap-2 text-xs">
+                  <button type="button" onclick="rbReverNumeros(${rIdx})" class="bg-blue-800 text-white px-2.5 py-1 rounded font-bold">Lista de números</button>
                   <span class="text-emerald-700 font-bold">Total: ${atend}/${total}</span>
                   <span class="text-amber-700 font-bold">Parc: ${parc}</span>
                   <span class="text-red-700 font-bold">Não loc: ${naoLoc}</span>
@@ -8385,7 +8524,7 @@ window.naExportarPDF=()=>{
                   <tbody class="divide-y">
                     ${r.itens.map((it, iIdx) => `<tr>
                       <td class="p-2 font-mono font-bold">${it.endereco}</td>
-                      <td class="p-2">${it.produto} - ${String(it.descricao || '').substring(0, 40)}</td>
+                      <td class="p-2">${rbEsc(it.produto)} - ${rbEsc(it.descricao)}<div class="text-indigo-800 font-bold">Fabricante: ${rbEsc(window.__wmsGetData().resolverMarcaProduto(it.produto, it.marca))}</div></td>
                       <td class="p-2 text-right font-bold">${it.qtdBuscar}</td>
                       <td class="p-2 text-center">
                         <select onchange="rbAtualizarStatusItem(${rIdx}, ${iIdx}, this.value)" class="border rounded px-1.5 py-0.5 text-[11px] font-bold bg-white">
