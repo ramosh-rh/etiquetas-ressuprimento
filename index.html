@@ -2500,6 +2500,7 @@
       statusEl.innerHTML = `<i class="fas fa-check-circle text-green-600"></i> ${origemMensagem}`;
       statusEl.className = "text-xs font-bold text-green-700 mr-1";
       window.prAtualizar?.();
+      window.rbAtualizarSaldoPicking?.();
     }
 
     // Carregar automaticamente do cache local e sincronizar em tempo real com a nuvem (PC <-> Mobile)
@@ -3198,6 +3199,16 @@
     let produtosSomenteOrigem = [];
     let produtosOutrosEnds = [];
     let produtosPickingRes = [];
+    let saldosPorProdutoEndereco = Object.create(null);
+    function saldoNoPicking(produto, endereco) {
+      const destino = String(endereco ?? '').trim().toUpperCase();
+      const codigo = parseNum(produto);
+      if (!codigo || !destino || /XXX|^(?:-|0|N\/?D|N\/A|NULL|UNDEFINED|SEM (?:PICKING|DESTINO))$/.test(destino)) return null;
+      const registro = saldosPorProdutoEndereco[codigo + '_' + destino];
+      // Na base de saldo, a ausência do par produto + picking indica saldo zero.
+      if (!registro) return 0;
+      return !registro.saldoIncompleto && Number.isFinite(registro.saldo) ? registro.saldo : null;
+    }
     let produtosSaldoNegativo = [];
     let currentModalType = '';
     let chartStatusInstance = null;
@@ -3284,6 +3295,7 @@
           else reg.codigoLocalizador = cod;
         }
       });
+      saldosPorProdutoEndereco = saldoAgrupado;
       let saldoConsolidado = Object.values(saldoAgrupado);
 
       normRes.forEach(r => {
@@ -3746,7 +3758,7 @@
 
     // Expõe dados ativos para o módulo de Romaneio de Busca na Reserva
     window.__wmsGetData = () => ({
-      naPickingsAtivos,
+      naPickingsAtivos, saldoNoPicking,
       picking_reserva: produtosPickingRes || [],
       chaveMarcaProduto,
       somente_origem: produtosSomenteOrigem || [],
@@ -7129,7 +7141,7 @@ window.naExportarPDF=()=>{
               <th class="p-2.5 text-center">Nível</th>
               <th class="p-2.5">Setor Destino</th>
               <th class="p-2.5">Estação / Picking</th>
-              <th class="p-2.5 text-right">Saldo</th>
+              <th class="p-2.5 text-right">Saldo reserva</th>
               <th class="p-2.5 text-right">Pend.</th>
               <th class="p-2.5 text-right">Separar</th>
               <th class="p-2.5 text-center">Status</th>
@@ -7604,9 +7616,7 @@ window.naExportarPDF=()=>{
       function getSetorEEstacaoPicking(prod, origem, descricao, dataCtx) {
         const pickingsMap = state.__pickingsMap;
         let pickingEnd = '-';
-        if (pickingsMap && pickingsMap.has(String(prod))) {
-          pickingEnd = pickingsMap.get(String(prod));
-        }
+        if (pickingsMap) pickingEnd = pickingsMap.get(dataCtx.chaveMarcaProduto(prod)) || '-';
         let setor = 'Outros';
         if (dataCtx.classificarSetorPorPicking) {
           const cl = dataCtx.classificarSetorPorPicking(pickingEnd, origem, '', descricao);
@@ -7620,6 +7630,10 @@ window.naExportarPDF=()=>{
           else estacao = pts[0];
         }
         return { pickingEnd, setor, estacao };
+      }
+
+      function rbSaldoPicking(it) {
+        return it.saldoPicking == null ? 'N/D' : it.saldoPicking.toLocaleString('pt-BR') + ' un.';
       }
 
       function rbEsc(v) {
@@ -7701,9 +7715,13 @@ window.naExportarPDF=()=>{
         const pickingsMap = new Map();
         (dataCtx.registrosAtendimentoConsolidados || []).forEach(r => {
           if (r.produto && r.enderecoPicking && r.enderecoPicking !== '-') {
-            pickingsMap.set(String(r.produto), String(r.enderecoPicking).toUpperCase());
+            pickingsMap.set(dataCtx.chaveMarcaProduto(r.produto), String(r.enderecoPicking).trim().toUpperCase());
           }
         });
+        for (const [prod, end] of dataCtx.naPickingsAtivos || []) {
+          const chave = dataCtx.chaveMarcaProduto(prod);
+          if (!pickingsMap.has(chave) && end && end !== '-') pickingsMap.set(chave, String(end).trim().toUpperCase());
+        }
         state.__pickingsMap = pickingsMap;
 
         const base = [];
@@ -7714,6 +7732,7 @@ window.naExportarPDF=()=>{
           const origem = String(item.origem || '').trim().toUpperCase();
           const { pickingEnd, setor, estacao } = getSetorEEstacaoPicking(prodOriginal, origem, item.descricao, dataCtx);
           const tipoPicking = classificarTipoPicking(pickingEnd);
+          const saldoPicking = dataCtx.saldoNoPicking(item.produto, pickingEnd);
           const opcoes = new Map();
           const codigos = new Map([[origem, item.codigoOrigem]]);
           if (origemCard === 'outros') {
@@ -7739,7 +7758,7 @@ window.naExportarPDF=()=>{
                 ? obterCodigoLocalizador(prodStr, endereco, dataCtx.estoquePorEndereco) : loc,
               produto: prodOriginal, descricao: String(item.descricao || '-'),
               endereco, rua: infoEnd.rua, modulo: infoEnd.modulo, nivelPos: infoEnd.nivelPos,
-              nivelReserva: classificarNivelReserva(endereco), setor, estacao, pickingEnd, tipoPicking,
+              nivelReserva: classificarNivelReserva(endereco), setor, estacao, pickingEnd, saldoPicking, tipoPicking,
               qtdPendente: Number(item.qtd) || 0, qtdBuscar: 0, splitCount: opcoes.size
             });
           }
@@ -7912,7 +7931,7 @@ window.naExportarPDF=()=>{
               <div class="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0"><strong class="text-base">${rbEsc(it.produto)}</strong>
                 <span class="text-sm font-semibold">${rbEsc(it.descricao)}</span>
                 <span class="font-bold text-xs text-amber-200">Fabricante: ${rbEsc(it.marca)}</span></div>
-              <span class="text-xs">${rbEsc(it.setor)} · Picking: ${rbEsc(it.pickingEnd)}</span>
+              <span class="text-xs">${rbEsc(it.setor)} · Picking: ${rbEsc(it.pickingEnd)} · <strong class="text-amber-200">Saldo picking: ${rbEsc(rbSaldoPicking(it))}</strong></span>
               <strong class="text-sm">Separar: ${resumo.qtd.toLocaleString('pt-BR')} un.</strong>
             </div>
           </td></tr>`;
@@ -7953,7 +7972,7 @@ window.naExportarPDF=()=>{
         const head = document.getElementById('rb-head');
         if (!state.headOriginal) state.headOriginal = head.innerHTML;
         head.innerHTML = state.origemCard === 'outros'
-          ? '<tr>' + ['Sel.', 'Alternativo', 'Localizador', 'Nível', 'Romaneio', 'Origem (consulta)', 'Saldo', 'Separar', 'Status'].map(t => '<th class="px-3 py-2 whitespace-nowrap">' + t + '</th>').join('') + '</tr>'
+          ? '<tr>' + ['Sel.', 'Alternativo', 'Localizador', 'Nível', 'Romaneio', 'Origem (consulta)', 'Saldo reserva', 'Separar', 'Status'].map(t => '<th class="px-3 py-2 whitespace-nowrap">' + t + '</th>').join('') + '</tr>'
           : state.headOriginal;
         const total = state.itensFiltrados.length;
         const totalPaginas = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -8005,7 +8024,7 @@ window.naExportarPDF=()=>{
             <td class="p-2 text-center">${nivelBadge}</td>
             <td class="p-2 text-slate-700 font-semibold whitespace-nowrap">${rbEsc(it.setor)}</td>
             <td class="p-2 font-mono text-indigo-800 font-bold whitespace-nowrap">${rbEsc(it.estacao)}
-              <div class="text-[10px] text-slate-500">${rbEsc(it.pickingEnd)}</div>
+              <div class="text-xs text-slate-600">${rbEsc(it.pickingEnd)} · <strong class="text-blue-900">Saldo picking: ${rbEsc(rbSaldoPicking(it))}</strong></div>
             </td>
             <td class="p-2 text-right font-semibold">${mesmoEnd ? '—' : saldo}</td>
             <td class="p-2 text-right font-semibold text-slate-600">${it.pendenteExibido ? it.qtdPendente.toLocaleString('pt-BR') : '–'}</td>
@@ -8127,6 +8146,22 @@ window.naExportarPDF=()=>{
       };
 
       // Atualiza pendências antes da emissão
+      // Atualiza o saldo do destino exibido sem alterar a seleção nem a rota.
+      window.rbAtualizarSaldoPicking = function() {
+        const modal = document.getElementById('modal-romaneio-busca');
+        if (!modal || modal.classList.contains('hidden')) return;
+        const ctx = window.__wmsGetData();
+        let mudou = false;
+        for (const it of state.itensBase) {
+          const saldo = ctx.saldoNoPicking(it.produto, it.pickingEnd);
+          if (it.saldoPicking !== saldo) {
+            it.saldoPicking = saldo;
+            mudou = true;
+          }
+        }
+        if (mudou) renderTabelaPaginada(obterProdutosEmRomaneiosAbertos());
+      };
+
       window.rbAtualizarPendenciasAntesEmissao = function() {
         const antes = state.itensBase.length;
         if (!prepararBase(state.origemCard)) return;
@@ -8265,7 +8300,7 @@ window.naExportarPDF=()=>{
         const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
         const m = 9, right = 201, bottom = 282, rowMin = 13.2;
         const porProduto = romaneioObj.origemCard === 'outros';
-        const headers = ['Romaneio original', 'Localizador', 'Produto / Fabricante', 'Reserva / Picking', 'Saldo', 'Separar', 'Encontr.', 'N. loc.'];
+        const headers = ['Romaneio original', 'Localizador', 'Produto / Fabricante', 'Reserva / Picking (saldo)', 'Saldo res.', 'Separar', 'Encontr.', 'N. loc.'];
         const widths = [37, 34, 40, 32, 13, 13, 14, 9];
         const x = [m];
         widths.forEach(w => x.push(x[x.length - 1] + w));
@@ -8306,7 +8341,10 @@ window.naExportarPDF=()=>{
           doc.rect(m, 19, right - m, 6, 'F');
           doc.setTextColor(0);
           font(7.4, true);
-          headers.forEach((label, i) => text(label, center(i), 23, 'center'));
+          headers.forEach((label, i) => {
+            font(i === 3 || i === 4 ? 6.8 : 7.4, true);
+            text(label, center(i), 23, 'center');
+          });
           doc.setDrawColor(110);
           doc.setLineWidth(0.18);
           doc.line(m, 25, right, 25);
@@ -8368,7 +8406,7 @@ window.naExportarPDF=()=>{
             font(9, true);
             const address = doc.splitTextToSize(clean(parada.endereco) || '-', widths[3] - 2);
             font(7.4);
-            const picking = doc.splitTextToSize('Pick.: ' + (it.pickingEnd || '-'), widths[3] - 2);
+            const picking = doc.splitTextToSize('Pick.: ' + (it.pickingEnd || '-') + ' | ' + rbSaldoPicking(it), widths[3] - 2);
             const qty = [it.saldo ?? 'N/D', it.qtdBuscar || 'Opção'].map((v, i) => {
               font(8.5, i === 1);
               return doc.splitTextToSize(String(v), widths[4 + i] - 1);
@@ -8532,7 +8570,7 @@ window.naExportarPDF=()=>{
             font(11,true);
             const prod = doc.splitTextToSize(clean(it.produto) + '  |  ' + clean(it.descricao) + '  |  Fab.: ' + (clean(it.marca) || 'N/D'), 142);
             font(8.3);
-            const pick = doc.splitTextToSize('Picking de destino: ' + (it.pickingEnd || '-'), 142);
+            const pick = doc.splitTextToSize('Picking de destino: ' + (it.pickingEnd || '-') + '  |  Saldo no picking: ' + rbSaldoPicking(it), 142);
             const headerH = 5.2 + prod.length * 4.6 + pick.length * 3.6;
             const rows = [];
             for (const rom of g.roms.values()) {
@@ -8574,7 +8612,7 @@ window.naExportarPDF=()=>{
               if (tipo !== row.tipo) {
                 tipo = row.tipo;
                 if (tipo==='rom') section(['Romaneio original','Origem (só consulta)','Qtd.','Retirar no endereço alternativo'],[2,44,91,110]);
-                else section(['Localizador','Endereço alternativo','Saldo','Separar','Encontrado','Não loc.'],[2,44,103,124,148,178]);
+                else section(['Localizador','Endereço alternativo','Saldo res.','Separar','Encontrado','Não loc.'],[2,44,103,124,148,178]);
               }
               const mid = y + row.h/2;
               if (tipo==='end' && row.end.qtd) {
@@ -8650,6 +8688,7 @@ window.naExportarPDF=()=>{
           'Romaneio original': it.romaneioOrigem, 'Código do localizador': it.codigoLocalizador,
           'Produto': it.produto, 'Descrição': it.descricao,
           'Endereço da reserva': it.endereco, 'Picking de destino': it.pickingEnd,
+          'Saldo no picking (un.)': it.saldoPicking ?? 'N/D',
           'Saldo no endereço': state.origemCard === 'outros' && idx > 0 &&
             itens[idx - 1].produto === it.produto && itens[idx - 1].endereco === it.endereco
             ? null : (it.saldo ?? 'N/D'),
@@ -8664,9 +8703,9 @@ window.naExportarPDF=()=>{
         const ws = xlsx.utils.json_to_sheet(dados);
         if (state.origemCard === 'outros') {
           ws.E1.v = 'Endereço alternativo';
-          ws.L1.v = 'Origem (consulta)';
+          ws.M1.v = 'Origem (consulta)';
         }
-        ws['!cols'] = [22,24,16,46,23,22,20,18,24,17,18,23,21,12,24,18,25,14].map(wch => ({wch}));
+        ws['!cols'] = [22,24,16,46,23,22,24,20,18,24,17,18,23,21,12,24,18,25,14].map(wch => ({wch}));
         ws['!autofilter'] = { ref: ws['!ref'] };
         const wb = xlsx.utils.book_new();
         xlsx.utils.book_append_sheet(wb, ws, 'Separacao');
