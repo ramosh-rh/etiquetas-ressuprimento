@@ -326,22 +326,32 @@
     <!-- Bloco 2: Status de Separação (Pendências) -->
     <h2 class="text-lg font-semibold text-gray-700 mb-3">Status de Separação (Unidades Pendentes — Clique nos cards para detalhar)</h2>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-      <div class="bg-white rounded-lg shadow p-5 border-l-4 border-gray-400 cursor-pointer hover:bg-gray-50 transition" onclick="openWmsModal('somente_origem')">
-        <div class="flex justify-between items-start mb-2">
-          <h3 class="text-sm font-semibold text-gray-600">Somente na Origem</h3>
-          <i class="fas fa-box text-gray-300"></i>
+      <div class="bg-white rounded-lg shadow p-5 border-l-4 border-gray-400 cursor-pointer hover:bg-gray-50 transition flex flex-col justify-between" onclick="openWmsModal('somente_origem')">
+        <div>
+          <div class="flex justify-between items-start mb-2">
+            <h3 class="text-sm font-semibold text-gray-600">Somente na Origem</h3>
+            <i class="fas fa-box text-gray-300"></i>
+          </div>
+          <p class="text-3xl font-bold text-gray-700" id="ind-origem">0</p>
+          <p class="text-xs text-gray-400 mt-1">Unidades Pendentes</p>
         </div>
-        <p class="text-3xl font-bold text-gray-700" id="ind-origem">0</p>
-        <p class="text-xs text-gray-400 mt-1">Unidades Pendentes</p>
+        <button type="button" onclick="event.stopPropagation(); abrirModalRomaneioBusca('somente_origem')" class="mt-3 w-full bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold py-2 px-3 rounded-lg shadow-sm transition flex items-center justify-center gap-1.5">
+          <i class="fas fa-clipboard-list"></i> Gerar romaneio de busca
+        </button>
       </div>
 
-      <div class="bg-white rounded-lg shadow p-5 border-l-4 border-blue-500 cursor-pointer hover:bg-blue-50 transition" onclick="openWmsModal('outros')">
-        <div class="flex justify-between items-start mb-2">
-          <h3 class="text-sm font-semibold text-blue-600">Com Outros Endereços</h3>
-          <i class="fas fa-search-location text-blue-300"></i>
+      <div class="bg-white rounded-lg shadow p-5 border-l-4 border-blue-500 cursor-pointer hover:bg-blue-50 transition flex flex-col justify-between" onclick="openWmsModal('outros')">
+        <div>
+          <div class="flex justify-between items-start mb-2">
+            <h3 class="text-sm font-semibold text-blue-600">Com Outros Endereços</h3>
+            <i class="fas fa-search-location text-blue-300"></i>
+          </div>
+          <p class="text-3xl font-bold text-blue-600" id="ind-outros">0</p>
+          <p class="text-xs text-gray-400 mt-1">Unidades Pendentes</p>
         </div>
-        <p class="text-3xl font-bold text-blue-600" id="ind-outros">0</p>
-        <p class="text-xs text-gray-400 mt-1">Unidades Pendentes</p>
+        <button type="button" onclick="event.stopPropagation(); abrirModalRomaneioBusca('outros')" class="mt-3 w-full bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold py-2 px-3 rounded-lg shadow-sm transition flex items-center justify-center gap-1.5">
+          <i class="fas fa-clipboard-list"></i> Gerar romaneio de busca
+        </button>
       </div>
 
       <div class="bg-white rounded-lg shadow p-5 border-l-4 border-yellow-500 cursor-pointer hover:bg-yellow-50 transition" onclick="openWmsModal('picking_reserva')">
@@ -450,6 +460,7 @@
                 <option value="padrao">Ordem de Inserção</option>
                 <option value="maior_negativo">Maior Saldo Negativo → Menor</option>
                 <option value="endereco_picking">Endereço do Picking (A-Z)</option>
+                <option value="sequencia_cd" selected>Sequência de Percurso do CD (Rota Física)</option>
                 <option value="endereco_origem">Endereço de Origem (A-Z)</option>
                 <option value="setor">Setor (A-Z)</option>
               </select>
@@ -2411,7 +2422,8 @@
               const formattedRow = rowsFormatted[idx] || {};
               
               Object.keys(row).forEach(key => {
-                const normKey = normalizarChave(key);
+                let normKey = normalizarChave(key);
+                if (/^COD(?:IGO)?\.?\s*(?:DO\s+)?LOCALIZADOR$/.test(normKey)) normKey = 'CODIGO LOCALIZADOR';
                 if (normKey === "LOTE" || normKey === "CODIGO LOCALIZADOR" || normKey === "ROMANEIO" || normKey === "PRODUTO") {
                   newRow[normKey] = extrairTextoPuroNumerico(row[key], formattedRow[key]);
                 } else {
@@ -3211,7 +3223,8 @@
             produto: parseNum(r['PRODUTO']),
             endereco: r['LOCALIZADOR'].toString().trim().toUpperCase(),
             tipo: (r['TIPO LOCALIZADOR'] || '').toString().trim().toUpperCase(),
-            saldo: parseNum(r['SALDO'])
+            saldo: parseNum(r['SALDO']),
+            codigoLocalizador: String(r['CODIGO LOCALIZADOR'] ?? '').trim()
           });
         }
       });
@@ -3221,6 +3234,12 @@
         let key = `${s.produto}_${s.endereco}`;
         if(!saldoAgrupado[key]) saldoAgrupado[key] = { produto: s.produto, endereco: s.endereco, tipo: s.tipo, saldo: 0 };
         saldoAgrupado[key].saldo += s.saldo;
+        const cod = s.codigoLocalizador;
+        if (cod && cod !== 'N/D' && cod !== '-') {
+          const reg = saldoAgrupado[key];
+          if (reg.codigoLocalizador && reg.codigoLocalizador !== cod) reg.codigoLocalizador = 'DIVERGENTE';
+          else reg.codigoLocalizador = cod;
+        }
       });
       let saldoConsolidado = Object.values(saldoAgrupado);
 
@@ -3274,6 +3293,9 @@
           marca: marcaProd,
           origem,
           qtd: qtdPendente,
+          saldoOrigem: origemNoSaldo?.saldo ?? null,
+          codigoOrigem: origemNoSaldo?.codigoLocalizador || '',
+          produtoOriginal: String(r['PRODUTO']).trim(),
           qtdSolicitada: qtdPedida > 0 ? qtdPedida : qtdPendente,
           qtdAtendida: qtdAtendida
         };
@@ -3283,7 +3305,7 @@
           units.picking_res += qtdPendente;
         } else {
           if (outrosEnds.length > 0) {
-            let altEndsObjects = outrosEnds.map(s => ({ endereco: s.endereco, qtd: s.saldo })).sort((a, b) => b.qtd - a.qtd);
+            let altEndsObjects = outrosEnds.map(s => ({ endereco: s.endereco, qtd: s.saldo, codigoLocalizador: s.codigoLocalizador })).sort((a, b) => b.qtd - a.qtd);
             produtosOutrosEnds.push({ ...baseItem, altEnds: altEndsObjects });
             units.outros += qtdPendente;
           } else {
@@ -3424,9 +3446,60 @@
       };
     }
 
+    // =========================================================================
+    // SEQUENCIAMENTO FÍSICO DE PERCURSO DO CD (V10-V20, V21-V36 3 partes, V40/V42)
+    // =========================================================================
+    function calcularChaveRotaCD(enderecoStr) {
+      const raw = String(enderecoStr || '').trim().toUpperCase();
+      // Extrai Rua (ex: V10, V21, V40), Prédio (ex: 01, 26, 33, 46, 53, 60) e Posição/Nível (ex: 011, 082)
+      const m = raw.match(/V\s*(\d+)(?:[\s.\-_/]+(\d+))?(?:[\s.\-_/]+(\d+))?/);
+      if (!m) {
+        return { grupo: 9, parte: 9, rua: 999, predio: 9999, pos: 9999, raw };
+      }
+      const rua = parseInt(m[1], 10);
+      const predio = m[2] !== undefined ? parseInt(m[2], 10) : 0;
+      const pos = m[3] !== undefined ? parseInt(m[3], 10) : 0;
+
+      // 1ª Sequência: Ruas V10 até V20 (única reta)
+      if (rua >= 10 && rua <= 20) {
+        return { grupo: 1, parte: 1, rua, predio, pos, raw };
+      }
+      // 2ª Sequência: Ruas V21 até V36 divididas em 3 partes
+      if (rua >= 21 && rua <= 36) {
+        let parte = 4;
+        if (predio >= 1 && predio <= 26) parte = 1;       // 01-011 até 26-082
+        else if (predio >= 33 && predio <= 46) parte = 2; // 33-011 até 46-082
+        else if (predio >= 53 && predio <= 60) parte = 3; // 53-011 até 60-082
+        return { grupo: 2, parte, rua, predio, pos, raw };
+      }
+      // 3ª Sequência: Ruas V40 e V42 (e demais inícios de reta)
+      if (rua === 40 || rua === 42) {
+        return { grupo: 3, parte: 1, rua, predio, pos, raw };
+      }
+      return { grupo: 4, parte: 1, rua, predio, pos, raw };
+    }
+
+    function ordenarPorSequenciaCD(lista) {
+      return [...lista].sort((a, b) => {
+        const endA = a.origem || a.ENDEREÇO || a.endereco || a.enderecoPicking || a._enderecoPicking || '';
+        const endB = b.origem || b.ENDEREÇO || b.endereco || b.enderecoPicking || b._enderecoPicking || '';
+        const kA = calcularChaveRotaCD(endA);
+        const kB = calcularChaveRotaCD(endB);
+        if (kA.grupo !== kB.grupo) return kA.grupo - kB.grupo;
+        if (kA.parte !== kB.parte) return kA.parte - kB.parte;
+        if (kA.rua !== kB.rua) return kA.rua - kB.rua;
+        if (kA.predio !== kB.predio) return kA.predio - kB.predio;
+        if (kA.pos !== kB.pos) return kA.pos - kB.pos;
+        return kA.raw.localeCompare(kB.raw, 'pt-BR', { numeric: true });
+      });
+    }
+
     function ordenarListaPorCriterio(lista, criterio) {
       const copia = [...lista];
       const cmpTexto = (a, b) => String(a || '').localeCompare(String(b || ''), 'pt-BR', { numeric: true });
+      if (criterio === 'sequencia_cd') {
+        return ordenarPorSequenciaCD(copia);
+      }
 
       switch (criterio) {
         case 'maior_negativo':
@@ -3627,7 +3700,22 @@
       return ordenarListaPorCriterio(enriquecidos, criterio);
     }
 
+    // Expõe dados ativos para o módulo de Romaneio de Busca na Reserva
+    window.__wmsGetData = () => ({
+      somente_origem: produtosSomenteOrigem || [],
+      outros: produtosOutrosEnds || [],
+      ressuprimentoGlobal: ressuprimentoGlobal || [],
+      estoquePorEndereco: estoquePorEndereco || {},
+      regrasCustomizadasPrefixo: typeof regrasCustomizadasPrefixo !== 'undefined' ? regrasCustomizadasPrefixo : {},
+      registrosAtendimentoConsolidados: typeof registrosAtendimentoConsolidados !== 'undefined' ? registrosAtendimentoConsolidados : [],
+      classificarSetorPorPicking: typeof classificarSetorPorPicking === 'function' ? classificarSetorPorPicking : null,
+      isPickingReserva: typeof isPickingReserva === 'function' ? isPickingReserva : null,
+      parseNum: typeof parseNum === 'function' ? parseNum : (v => Number(v) || 0),
+      showGlobalAlert: typeof showGlobalAlert === 'function' ? showGlobalAlert : ((m) => alert(m))
+    });
+
     window.openWmsModal = (type) => {
+      if (type === 'outros' || type === 'somente_origem') return window.abrirModalRomaneioBusca(type);
       currentModalType = type;
       const modal = document.getElementById('modal-wms-backdrop');
       const title = document.getElementById('modal-wms-title');
@@ -4425,6 +4513,8 @@
 
     function gerarPDFBipagemZebra(listaItens) {
       if (!listaItens || listaItens.length === 0) return;
+      // Garante ordenação física do CD na folha de separação (V10-V20, V21-V36 3 partes, V40/V42)
+      listaItens = ordenarPorSequenciaCD(listaItens);
 
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -4506,11 +4596,11 @@
         const barcodeH = 11.5;  // Altura confortável para o feixe laser da Zebra
 
         // --- 1. ROMANEIO (CÓDIGO DE BARRAS) ---
-        const romaneioVal = String(item.ROMANEIO || "").trim();
+        const romaneioVal = String(item.romaneioOriginal || item.ROMANEIO || item.romaneio || "").trim();
         doc.setFont("helvetica", "bold");
         doc.setFontSize(7.5);
         doc.setTextColor(75, 85, 99);
-        doc.text("ROMANEIO:", marginX + 4, areaBarcodeY + 3);
+        doc.text("ROMANEIO ORIGINAL:", marginX + 4, areaBarcodeY + 3);
 
         const bcRomaneio = gerarBarcodeDataURL(romaneioVal);
         if (bcRomaneio) {
@@ -4542,7 +4632,7 @@
         doc.setFont("helvetica", "bold");
         doc.setFontSize(7.5);
         doc.setTextColor(75, 85, 99);
-        doc.text(`CÓD. LOCALIZADOR (End: ${item.ENDEREÇO}):`, colDirX, areaBarcodeY + 3);
+        doc.text(`Código do Localizador (End: ${item.ENDEREÇO || "-"}):`, colDirX, areaBarcodeY + 3);
 
         const bcLocalizador = gerarBarcodeDataURL(codLocVal);
         if (bcLocalizador) {
@@ -6422,38 +6512,19 @@
       let naCharts = {};
 
       function loadState() {
+        try { naRecords = JSON.parse(localStorage.getItem(STORAGE_RECORDS) || '[]'); } catch (e) { naRecords = []; }
         try { naImports = JSON.parse(localStorage.getItem(STORAGE_IMPORTS) || '[]'); } catch (e) { naImports = []; }
         try { naTratativas = JSON.parse(localStorage.getItem(STORAGE_TRATATIVAS) || '{}'); } catch (e) { naTratativas = {}; }
       }
       function saveState() {
         try {
+          localStorage.setItem(STORAGE_RECORDS, JSON.stringify(naRecords));
           localStorage.setItem(STORAGE_IMPORTS, JSON.stringify(naImports));
           localStorage.setItem(STORAGE_TRATATIVAS, JSON.stringify(naTratativas));
         } catch (e) {
           console.warn('Limite de localStorage atingido:', e);
         }
       }
-
-      // Os registros mensais são grandes demais para o localStorage (~5 MB): ficam no IndexedDB.
-      function dbRegistros(modo, acao) {
-        return new Promise((resolve, reject) => {
-          const open = indexedDB.open('wms_na_db', 1);
-          open.onupgradeneeded = () => open.result.createObjectStore('dados');
-          open.onerror = () => reject(open.error);
-          open.onsuccess = () => {
-            const db = open.result;
-            const tx = db.transaction('dados', modo);
-            const req = acao(tx.objectStore('dados'));
-            tx.oncomplete = () => { db.close(); resolve(req.result); };
-            tx.onabort = tx.onerror = () => { db.close(); reject(tx.error); };
-          };
-        });
-      }
-
-      const registrosCarregados = dbRegistros('readonly', st => st.get(STORAGE_RECORDS))
-        .then(salvos => { naRecords = salvos || []; })
-        .catch(e => console.warn('Não foi possível ler os registros salvos:', e))
-        .then(() => window.naInitAndRender());
 
       function normKey(s) {
         return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
@@ -6499,7 +6570,7 @@
         if (ruaColVal && String(ruaColVal).trim()) return String(ruaColVal).trim().toUpperCase();
         const e = String(endereco || '').trim().toUpperCase();
         if (!e) return 'S/R';
-        const m = e.match(/^([A-Z]{0,3}\d{1,3})[\.\-\s]/);
+        const m = e.match(/^([A-Z]?\d{1,3})[\.\-\s]/);
         if (m) return m[1];
         return e.slice(0, 3);
       }
@@ -6519,9 +6590,8 @@
         loadState();
 
         const reader = new FileReader();
-        reader.onload = async function(e) {
+        reader.onload = function(e) {
           try {
-            await registrosCarregados;
             const data = new Uint8Array(e.target.result);
             const wb = XLSX.read(data, { type: 'array' });
             const sheet = wb.Sheets[wb.SheetNames[0]];
@@ -6535,14 +6605,14 @@
             }
 
             const sig = simpleHash(file.name + '_' + file.size + '_' + rows.length);
-            if (naRecords.length && naImports.some(i => i.sig === sig)) {
+            if (naImports.some(i => i.sig === sig)) {
               showFeedback('warn', `Importação duplicada bloqueada: o arquivo "${file.name}" já foi importado anteriormente.`);
               event.target.value = '';
               return;
             }
 
             const headers = Object.keys(rows[0]);
-            const colData = findCol(headers, ['data', 'movimento', 'data_mapa', 'data_emissao', 'datamov', 'dt']);
+            const colData = findCol(headers, ['data', 'dt', 'data_mapa', 'data_emissao', 'datamov']);
             const colCod = findCol(headers, ['codigo', 'cod', 'codprod', 'produto', 'sku', 'item']);
             const colDesc = findCol(headers, ['descricao', 'desc', 'nomeproduto', 'produto_desc']);
             const colRua = findCol(headers, ['rua', 'corredor']);
@@ -6580,11 +6650,7 @@
             });
 
             saveState();
-            let salvo = true;
-            try { await dbRegistros('readwrite', st => st.put(naRecords, STORAGE_RECORDS)); }
-            catch (errDb) { salvo = false; console.warn(errDb); }
             showFeedback('ok', `Arquivo "${file.name}" importado com sucesso! ${validos} registros válidos adicionados, ${inconsist} inconsistências ignoradas.`);
-            if (!salvo) showFeedback('warn', `${validos} registros carregados, mas o navegador não permitiu salvá-los: ao fechar a página, importe novamente.`);
             window.naInitAndRender();
           } catch (err) {
             showFeedback('error', 'Erro ao ler o arquivo Excel/CSV: ' + err.message);
@@ -6883,5 +6949,1471 @@
     })();
   </script>
 
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: GERAR ROMANEIO DE BUSCA NA RESERVA (ALTO/BAIXO, SETOR, ESTAÇÃO) -->
+  <!-- ===================================================================== -->
+  <div id="modal-romaneio-busca" class="fixed inset-0 bg-black/65 hidden justify-center items-center z-50 p-2 sm:p-4">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-7xl flex flex-col max-h-[94vh] overflow-hidden border border-slate-200">
+      <!-- Cabeçalho -->
+      <div class="px-5 py-3.5 bg-gradient-to-r from-blue-950 via-blue-900 to-blue-800 text-white flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="rb-badge-origem" class="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-red-600 text-white">SOMENTE NA ORIGEM</span>
+            <h3 class="text-lg font-extrabold tracking-tight flex items-center gap-2">
+              <i class="fas fa-route text-blue-300"></i> Gerar Romaneio de Busca na Reserva
+            </h3>
+          </div>
+          <p class="text-xs text-blue-200 mt-0.5">Filtre por Alto/Baixo (endereço da reserva), setor e estação de destino, organize a rota física e emita o PDF pronto para coleta.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="rbAbrirModalRotas()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3 py-1.5 rounded-lg border border-white/25 transition flex items-center gap-1.5">
+            <i class="fas fa-directions"></i> Configurar Ordem das Ruas
+          </button>
+          <button type="button" onclick="rbAbrirModalAcompanhamento()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1.5">
+            <i class="fas fa-tasks"></i> Romaneios Abertos (<span id="rb-badge-abertos">0</span>)
+          </button>
+          <button type="button" onclick="fecharModalRomaneioBusca()" class="text-blue-200 hover:text-white text-2xl font-bold leading-none ml-1">&times;</button>
+        </div>
+      </div>
+
+      <!-- Painel de Filtros Combinados -->
+      <div class="p-4 bg-slate-50 border-b border-slate-200 space-y-3">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <!-- Localização na Reserva: Alto, Baixo ou Ambos -->
+          <div class="md:col-span-3">
+            <label class="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">
+              <i class="fas fa-arrows-alt-v text-blue-700 mr-1"></i>Localização na Reserva
+            </label>
+            <div class="grid grid-cols-3 gap-1 bg-white p-1 rounded-lg border border-slate-300">
+              <button type="button" data-rb-nivel="AMBOS" onclick="rbSetNivel('AMBOS')" class="rb-nivel-btn text-xs font-bold py-1.5 rounded bg-blue-900 text-white transition">Ambos</button>
+              <button type="button" data-rb-nivel="ALTO" onclick="rbSetNivel('ALTO')" class="rb-nivel-btn text-xs font-bold py-1.5 rounded text-slate-600 hover:bg-slate-100 transition">Alto</button>
+              <button type="button" data-rb-nivel="BAIXO" onclick="rbSetNivel('BAIXO')" class="rb-nivel-btn text-xs font-bold py-1.5 rounded text-slate-600 hover:bg-slate-100 transition">Baixo</button>
+            </div>
+          </div>
+
+          <!-- Setor de Destino -->
+          <div class="md:col-span-3">
+            <label for="rb-flt-setor" class="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">
+              <i class="fas fa-layer-group text-blue-700 mr-1"></i>Setor de Destino
+            </label>
+            <select id="rb-flt-setor" onchange="rbOnChangeSetor()" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-bold bg-white text-slate-800 focus:ring-2 focus:ring-blue-600 outline-none">
+              <option value="TODOS">Todos os setores</option>
+            </select>
+          </div>
+
+          <!-- Colaborador Responsável (Opcional) -->
+          <div class="md:col-span-3">
+            <label for="rb-colaborador" class="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">
+              <i class="fas fa-user text-blue-700 mr-1"></i>Colaborador Responsável (Opcional)
+            </label>
+            <input type="text" id="rb-colaborador" placeholder="Ex: João Silva" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white focus:ring-2 focus:ring-blue-600 outline-none">
+          </div>
+
+          <!-- Divisão por Ruas / Faixa -->
+          <div class="md:col-span-3">
+            <label for="rb-dividir-modo" class="block text-[11px] font-extrabold text-slate-700 uppercase mb-1">
+              <i class="fas fa-users text-blue-700 mr-1"></i>Dividir entre Colaboradores
+            </label>
+            <select id="rb-dividir-modo" class="w-full border border-slate-300 rounded-lg px-2.5 py-2 text-xs font-semibold bg-white text-slate-800 focus:ring-2 focus:ring-blue-600 outline-none">
+              <option value="UNICO">Gerar romaneio único</option>
+              <option value="POR_RUA">Um romaneio por rua</option>
+              <option value="FAIXA_15">Dividir a cada 15 paradas</option>
+              <option value="FAIXA_30">Dividir a cada 30 paradas</option>
+              <option value="FAIXA_50">Dividir a cada 50 paradas</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Estações de Destino (multi-seleção dinâmica) + Busca -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+          <div class="lg:col-span-8">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[11px] font-extrabold text-slate-700 uppercase mr-1">
+                <i class="fas fa-map-pin text-red-600 mr-1"></i>Estação de Destino:
+              </span>
+              <button type="button" onclick="rbSelecionarTodasEstacoes(true)" class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 hover:bg-blue-200">Todas</button>
+              <button type="button" onclick="rbSelecionarTodasEstacoes(false)" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700 hover:bg-slate-300">Limpar</button>
+              <div id="rb-estacoes-container" class="flex flex-wrap gap-1.5 max-h-16 overflow-y-auto py-0.5"></div>
+            </div>
+          </div>
+          <div class="lg:col-span-4 flex items-center gap-2">
+            <input type="text" id="rb-flt-busca" oninput="rbAplicarFiltros()" placeholder="Produto, romaneio ou endereço..." class="flex-1 border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:ring-2 focus:ring-blue-600 outline-none">
+            <button type="button" onclick="rbAtualizarPendenciasAntesEmissao()" title="Atualizar dados e remover itens já atendidos" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-2.5 py-1.5 rounded-lg shrink-0 flex items-center gap-1">
+              <i class="fas fa-sync-alt"></i> Conferir
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cards de Resumo Antes da Geração + Alerta de Duplicidade -->
+      <div class="px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <div class="bg-blue-50 border border-blue-200 rounded-lg px-3 py-1.5 flex items-center gap-2">
+            <span class="font-bold text-blue-900 uppercase text-[10px]">Produtos Distintos</span>
+            <span id="rb-kpi-prods" class="text-base font-black text-blue-700">0</span>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5 flex items-center gap-2">
+            <span class="font-bold text-emerald-900 uppercase text-[10px]">Unidades Pendentes</span>
+            <span id="rb-kpi-unidades" class="text-base font-black text-emerald-700">0</span>
+          </div>
+          <div class="bg-purple-50 border border-purple-200 rounded-lg px-3 py-1.5 flex items-center gap-2">
+            <span class="font-bold text-purple-900 uppercase text-[10px]">Endereços (Paradas)</span>
+            <span id="rb-kpi-enderecos" class="text-base font-black text-purple-700">0</span>
+          </div>
+          <div id="rb-alerta-duplicados" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-lg px-3 py-1.5 text-[11px] font-bold flex items-center gap-1.5">
+            <i class="fas fa-exclamation-triangle text-amber-600"></i>
+            <span id="rb-alerta-duplicados-txt">0 produto(s) já em romaneio aberto</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="rbSelecionarTodosVisiveis(true)" class="text-[11px] font-bold px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border">Marcar Filtrados</button>
+          <button type="button" onclick="rbSelecionarTodosVisiveis(false)" class="text-[11px] font-bold px-2.5 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 border">Desmarcar Todos</button>
+        </div>
+      </div>
+
+      <div class="px-4 py-1.5 text-xs flex flex-wrap justify-between gap-2 bg-blue-50 text-blue-950">
+        <span id="rb-aviso-opcoes">Origem: apenas para consulta. Marque os endereços alternativos onde a equipe pode buscar o produto.</span>
+        <span id="rb-resumo-separacao" class="font-bold"></span>
+      </div>
+      <!-- Tabela Paginada (suporta 80 mil+ registros sem travar o navegador) -->
+      <div class="flex-1 overflow-y-auto bg-white">
+        <table class="w-full text-xs text-left border-collapse">
+          <thead id="rb-head" class="bg-slate-100 text-slate-700 uppercase text-[10px] sticky top-0 z-10 shadow-sm">
+            <tr>
+              <th class="p-2.5 w-10 text-center">Sel.</th>
+              <th class="p-2.5 w-12 text-center">Seq.</th>
+              <th class="p-2.5">Romaneio</th>
+              <th class="p-2.5">Localizador</th>
+              <th class="p-2.5">Produto</th>
+              <th class="p-2.5">Descrição</th>
+              <th class="p-2.5">End. reserva</th>
+              <th class="p-2.5 text-center">Nível</th>
+              <th class="p-2.5">Setor Destino</th>
+              <th class="p-2.5">Estação / Picking</th>
+              <th class="p-2.5 text-right">Saldo</th>
+              <th class="p-2.5 text-right">Pend.</th>
+              <th class="p-2.5 text-right">Separar</th>
+              <th class="p-2.5 text-center">Status</th>
+            </tr>
+          </thead>
+          <tbody id="rb-tbody" class="divide-y divide-slate-200"></tbody>
+        </table>
+      </div>
+
+      <!-- Rodapé com Paginação e Botão Gerar PDF -->
+      <div class="px-4 py-3 bg-slate-100 border-t border-slate-200 flex flex-wrap justify-between items-center gap-3">
+        <div class="flex items-center gap-2 text-xs text-slate-600">
+          <button type="button" onclick="rbMudarPagina(-1)" class="px-2.5 py-1 rounded bg-white border border-slate-300 font-bold hover:bg-slate-50">&laquo; Ant.</button>
+          <span id="rb-paginacao-info" class="font-semibold">Página 1 de 1 (0 itens)</span>
+          <button type="button" onclick="rbMudarPagina(1)" class="px-2.5 py-1 rounded bg-white border border-slate-300 font-bold hover:bg-slate-50">Próx. &raquo;</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[11px] text-slate-500 hidden sm:inline">Selecionados: <b id="rb-selecionados-count">0</b> item(ns)</span>
+          <button type="button" onclick="fecharModalRomaneioBusca()" class="bg-slate-300 hover:bg-slate-400 text-slate-800 font-bold py-2 px-4 rounded-lg text-xs">Fechar</button>
+          <button type="button" onclick="rbExportarExcel()" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-2 px-3 rounded-lg text-xs"><i class="fas fa-file-excel mr-1"></i>Exportar Excel</button>
+          <button type="button" onclick="rbExportarPDF()" class="bg-white border border-red-300 text-red-800 hover:bg-red-50 font-bold py-2 px-3 rounded-lg text-xs"><i class="fas fa-file-pdf mr-1"></i>Exportar PDF</button>
+          <button type="button" onclick="rbEmitirRomaneiosPDF()" class="bg-red-600 hover:bg-red-700 text-white font-extrabold py-2 px-5 rounded-lg text-xs shadow-md transition flex items-center gap-2">
+            <i class="fas fa-file-pdf"></i> Emitir romaneio
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIGURAÇÃO DA ORDEM DAS RUAS E SENTIDO DE PERCURSO -->
+  <div id="modal-rb-rotas" class="fixed inset-0 bg-black/65 hidden justify-center items-center z-[60] p-4">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[85vh] overflow-hidden">
+      <div class="px-5 py-3.5 bg-blue-950 text-white flex justify-between items-center">
+        <div>
+          <h3 class="text-base font-bold"><i class="fas fa-directions text-blue-300 mr-2"></i>Ordem Física das Ruas e Sentido de Percurso</h3>
+          <p class="text-xs text-blue-200">Configure a sequência real de circulação pelo CD para evitar retornos desnecessários.</p>
+        </div>
+        <button type="button" onclick="rbFecharModalRotas()" class="text-blue-200 hover:text-white text-2xl font-bold leading-none">&times;</button>
+      </div>
+      <div class="p-4 overflow-y-auto flex-1 space-y-2" id="rb-rotas-lista"></div>
+      <div class="px-5 py-3 bg-slate-100 border-t flex justify-between items-center">
+        <button type="button" onclick="rbResetarRotas()" class="text-xs font-bold text-slate-600 hover:text-red-700">Restaurar Ordem Alfabética/Numérica</button>
+        <div class="flex gap-2">
+          <button type="button" onclick="rbFecharModalRotas()" class="bg-slate-300 hover:bg-slate-400 text-slate-800 font-bold py-1.5 px-4 rounded-lg text-xs">Cancelar</button>
+          <button type="button" onclick="rbSalvarRotas()" class="bg-blue-700 hover:bg-blue-800 text-white font-bold py-1.5 px-4 rounded-lg text-xs shadow">Salvar & Reordenar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ACOMPANHAMENTO DE ROMANEIOS ABERTOS E FINALIZADOS -->
+  <div id="modal-rb-acompanhamento" class="fixed inset-0 bg-black/65 hidden justify-center items-center z-[60] p-4">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-5xl flex flex-col max-h-[88vh] overflow-hidden">
+      <div class="px-5 py-3.5 bg-blue-950 text-white flex justify-between items-center">
+        <div>
+          <h3 class="text-base font-bold"><i class="fas fa-tasks text-amber-400 mr-2"></i>Acompanhamento de Romaneios de Busca</h3>
+          <p class="text-xs text-blue-200">Registre o resultado da busca (total, parcial ou não localizado) e acompanhe revisitas necessárias.</p>
+        </div>
+        <button type="button" onclick="rbFecharModalAcompanhamento()" class="text-blue-200 hover:text-white text-2xl font-bold leading-none">&times;</button>
+      </div>
+      <div class="p-4 overflow-y-auto flex-1 space-y-4" id="rb-acomp-lista"></div>
+      <div class="px-5 py-3 bg-slate-100 border-t flex justify-end">
+        <button type="button" onclick="rbFecharModalAcompanhamento()" class="bg-slate-300 hover:bg-slate-400 text-slate-800 font-bold py-1.5 px-4 rounded-lg text-xs">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      const STORAGE_RB_ROTAS = 'wms_rb_rotas_v1';
+      const STORAGE_RB_ROMANEIOS = 'wms_rb_romaneios_v1';
+      const PAGE_SIZE = 100;
+
+      const state = {
+        origemCard: 'somente_origem', // 'somente_origem' | 'outros'
+        nivel: 'AMBOS',               // 'AMBOS' | 'ALTO' | 'BAIXO'
+        setor: 'TODOS',
+        estacoesSelecionadas: new Set(),
+        busca: '',
+        itensBase: [],                // Todos os itens normalizados do card
+        itensFiltrados: [],           // Itens filtrados + ordenados em rota
+        selecionadosKeys: new Set(),  // Chaves selecionadas manualmente
+        paginaAtual: 1,
+        rotasConfig: {},              // { 'V13': { ordem: 1, sentido: 'ASC' }, ... }
+        romaneios: []                 // Histórico salvo de romaneios
+      };
+
+      function loadPersist() {
+        try { state.rotasConfig = JSON.parse(localStorage.getItem(STORAGE_RB_ROTAS) || '{}'); } catch (e) { state.rotasConfig = {}; }
+        try { state.romaneios = JSON.parse(localStorage.getItem(STORAGE_RB_ROMANEIOS) || '[]'); } catch (e) { state.romaneios = []; }
+      }
+      function saveRotas() {
+        try { localStorage.setItem(STORAGE_RB_ROTAS, JSON.stringify(state.rotasConfig)); } catch (e) {}
+      }
+      function saveRomaneios() {
+        try { localStorage.setItem(STORAGE_RB_ROMANEIOS, JSON.stringify(state.romaneios)); } catch (e) {}
+        rbAtualizarBadgeAbertos();
+      }
+      function rbAtualizarBadgeAbertos() {
+        const el = document.getElementById('rb-badge-abertos');
+        if (!el) return;
+        const abertos = state.romaneios.filter(r => r.status === 'ABERTO').length;
+        el.textContent = abertos;
+      }
+
+      // Classificação Alto / Baixo baseada EXCLUSIVAMENTE no endereço da RESERVA
+      function classificarNivelReserva(endereco) {
+        const s = String(endereco || '').trim().toUpperCase();
+        if (!s || s === '-' || s === 'XXXXXX') return 'BAIXO';
+        const parts = s.split(/[\-\.]/);
+        const ultimo = parts[parts.length - 1] || '';
+        const doisDig = parseInt(ultimo.substring(0, 2), 10);
+        if (!isNaN(doisDig)) {
+          return doisDig >= 4 ? 'ALTO' : 'BAIXO';
+        }
+        if (ultimo.startsWith('A')) return 'ALTO';
+        return 'BAIXO';
+      }
+
+      function extrairRuaEPosicao(endereco) {
+        const s = String(endereco || '').trim().toUpperCase();
+        const parts = s.split(/[\-\.]/);
+        const rua = (parts[0] || 'S/R').trim();
+        const modulo = parseInt(parts[1], 10);
+        const nivelPos = parseInt(parts[2], 10);
+        return {
+          rua,
+          modulo: isNaN(modulo) ? 9999 : modulo,
+          nivelPos: isNaN(nivelPos) ? 9999 : nivelPos,
+          raw: s
+        };
+      }
+
+      function getSetorEEstacaoPicking(prod, origem, descricao, dataCtx) {
+        const pickingsMap = state.__pickingsMap;
+        let pickingEnd = '-';
+        if (pickingsMap && pickingsMap.has(String(prod))) {
+          pickingEnd = pickingsMap.get(String(prod));
+        }
+        let setor = 'Outros';
+        if (dataCtx.classificarSetorPorPicking) {
+          const cl = dataCtx.classificarSetorPorPicking(pickingEnd, origem, '', descricao);
+          setor = cl.setor || 'Outros';
+        }
+        // Estação de destino derivada do picking de separação (ex: V43-02-011 -> Estação V43-02 ou prefixo)
+        let estacao = 'SEM ESTAÇÃO';
+        if (pickingEnd && pickingEnd !== '-' && pickingEnd !== 'XXXXXX') {
+          const pts = pickingEnd.split('-');
+          if (pts.length >= 2) estacao = `${pts[0]}-${pts[1]}`;
+          else estacao = pts[0];
+        }
+        return { pickingEnd, setor, estacao };
+      }
+
+      function rbEsc(v) {
+        return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+      }
+
+      // A pendência pertence à linha original do mapa, não a cada endereço.
+      function distribuirQuantidades(selecionados) {
+        const grupos = new Map(), disponivel = new Map();
+        for (const it of state.itensFiltrados) {
+          it.qtdBuscar = 0;
+          it.pendenteExibido = false;
+          it.falta = 0;
+        }
+        for (const it of selecionados) {
+          if (!grupos.has(it.grupo)) grupos.set(it.grupo, []);
+          grupos.get(it.grupo).push(it);
+        }
+        let pendente = 0, separar = 0, falta = 0;
+        for (const opcoes of grupos.values()) {
+          const primeira = opcoes[0];
+          primeira.pendenteExibido = true;
+          let restante = primeira.qtdPendente;
+          pendente += restante;
+          if (state.origemCard === 'somente_origem') {
+            primeira.qtdBuscar = restante;
+            separar += restante;
+            continue;
+          }
+          const chave = it => it.produto + '__' + it.endereco;
+          const saldo = it => disponivel.get(chave(it)) ?? Math.max(0, Number(it.saldo) || 0);
+          const ordenadas = opcoes.slice().sort((a,b) => {
+            const sa = saldo(a), sb = saldo(b);
+            const aOk = sa >= restante, bOk = sb >= restante;
+            if (aOk !== bOk) return aOk ? -1 : 1;
+            return aOk ? sa - sb : sb - sa;
+          });
+          for (const it of ordenadas) {
+            const livre = saldo(it);
+            it.qtdBuscar = Math.min(livre, restante);
+            disponivel.set(chave(it), livre - it.qtdBuscar);
+            restante -= it.qtdBuscar;
+            separar += it.qtdBuscar;
+            if (restante <= 0) break;
+          }
+          primeira.falta = restante;
+          falta += restante;
+        }
+        return { pendente, separar, falta };
+      }
+
+      function obterProdutosEmRomaneiosAbertos() {
+        const set = new Set();
+        state.romaneios.forEach(rom => {
+          if (rom.status !== 'ABERTO') return;
+          (rom.itens || []).forEach(it => {
+            if (it.statusBusca !== 'ATENDIDO') {
+              set.add(`${String(it.produto)}__${String(it.endereco)}`);
+            }
+          });
+        });
+        return set;
+      }
+
+      function prepararBase(origemCard) {
+        loadPersist();
+        const dataCtx = window.__wmsGetData ? window.__wmsGetData() : null;
+        if (!dataCtx) {
+          alert('Base do WMS ainda não carregada. Processe as planilhas primeiro.');
+          return false;
+        }
+        const rawList = origemCard === 'outros' ? dataCtx.outros : dataCtx.somente_origem;
+        if (!rawList || rawList.length === 0) {
+          dataCtx.showGlobalAlert('Não há pendências neste card para gerar romaneio de busca.', 'erro');
+          return false;
+        }
+
+        // Indexa picking de separação por produto (rápido para 80 mil linhas)
+        const pickingsMap = new Map();
+        (dataCtx.registrosAtendimentoConsolidados || []).forEach(r => {
+          if (r.produto && r.enderecoPicking && r.enderecoPicking !== '-') {
+            pickingsMap.set(String(r.produto), String(r.enderecoPicking).toUpperCase());
+          }
+        });
+        state.__pickingsMap = pickingsMap;
+
+        const base = [];
+        for (let i = 0; i < rawList.length; i++) {
+          const item = rawList[i];
+          const prodStr = String(item.produto);
+          const prodOriginal = String(item.produtoOriginal || prodStr);
+          const origem = String(item.origem || '').trim().toUpperCase();
+          const { pickingEnd, setor, estacao } = getSetorEEstacaoPicking(prodOriginal, origem, item.descricao, dataCtx);
+          const opcoes = new Map();
+          const codigos = new Map([[origem, item.codigoOrigem]]);
+          if (origemCard === 'outros') {
+            for (const alt of item.altEnds || []) {
+              const end = String(alt.endereco || '').trim().toUpperCase();
+              if (end && end !== origem && Number(alt.qtd) > 0) {
+                opcoes.set(end, Number(alt.qtd));
+                codigos.set(end, alt.codigoLocalizador);
+              }
+            }
+          }
+          if (origemCard !== 'outros') {
+            opcoes.set(origem, item.saldoOrigem ?? null);
+          }
+          let j = 0;
+          for (const [endereco, saldo] of opcoes) {
+            const infoEnd = extrairRuaEPosicao(endereco);
+            const loc = codigos.get(endereco) || obterCodigoLocalizador(prodOriginal, endereco, dataCtx.estoquePorEndereco);
+            base.push({
+              key: i + '_' + j++, grupo: i, origem, saldo, marca: item.marca || 'N/D',
+              romaneioOrigem: String(item.romaneio ?? '').trim() || '-',
+              codigoLocalizador: loc === 'N/D' && prodOriginal !== prodStr
+                ? obterCodigoLocalizador(prodStr, endereco, dataCtx.estoquePorEndereco) : loc,
+              produto: prodOriginal, descricao: String(item.descricao || '-'),
+              endereco, rua: infoEnd.rua, modulo: infoEnd.modulo, nivelPos: infoEnd.nivelPos,
+              nivelReserva: classificarNivelReserva(endereco), setor, estacao, pickingEnd,
+              qtdPendente: Number(item.qtd) || 0, qtdBuscar: 0, splitCount: opcoes.size
+            });
+          }
+        }
+        state.itensBase = base;
+        return true;
+      }
+
+      function popularFiltrosSetorEEstacao() {
+        const setores = Array.from(new Set(state.itensBase.map(i => i.setor))).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+        const selSetor = document.getElementById('rb-flt-setor');
+        const prev = selSetor.value;
+        selSetor.innerHTML = '<option value="TODOS">Todos os setores</option>' +
+          setores.map(s => `<option value="${s}">${s}</option>`).join('');
+        selSetor.value = setores.includes(prev) ? prev : 'TODOS';
+        state.setor = selSetor.value;
+        renderEstacoes();
+      }
+
+      function renderEstacoes() {
+        const container = document.getElementById('rb-estacoes-container');
+        const candidatas = state.itensBase
+          .filter(i => state.setor === 'TODOS' || i.setor === state.setor)
+          .map(i => i.estacao);
+        const estacoes = Array.from(new Set(candidatas)).sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+
+        if (estacoes.length === 0) {
+          container.innerHTML = '<span class="text-[11px] text-slate-400 italic">Nenhuma estação encontrada</span>';
+          return;
+        }
+        // Limpa seleções antigas que não existem mais
+        for (const e of Array.from(state.estacoesSelecionadas)) {
+          if (!estacoes.includes(e)) state.estacoesSelecionadas.delete(e);
+        }
+        container.innerHTML = estacoes.map(est => {
+          const ativa = state.estacoesSelecionadas.size === 0 || state.estacoesSelecionadas.has(est);
+          return `<button type="button" onclick="rbToggleEstacao('${est.replace(/'/g, "\\'")}')" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border transition ${ativa ? 'bg-blue-700 text-white border-blue-800' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'}">${est}</button>`;
+        }).join('');
+      }
+
+      function ordenarEmSequenciaFisica(lista) {
+        return lista.sort((a, b) => {
+          const cfgA = state.rotasConfig[a.rua] || {};
+          const cfgB = state.rotasConfig[b.rua] || {};
+          const ordA = typeof cfgA.ordem === 'number' ? cfgA.ordem : 99999;
+          const ordB = typeof cfgB.ordem === 'number' ? cfgB.ordem : 99999;
+          if (ordA !== ordB) return ordA - ordB;
+
+          const cmpRua = a.rua.localeCompare(b.rua, 'pt-BR', { numeric: true });
+          if (cmpRua !== 0) return cmpRua;
+
+          const sentido = cfgA.sentido || 'ASC';
+          const mult = sentido === 'DESC' ? -1 : 1;
+          if (a.modulo !== b.modulo) return (a.modulo - b.modulo) * mult;
+          if (a.nivelPos !== b.nivelPos) return (a.nivelPos - b.nivelPos) * mult;
+          const cmpEnd = a.endereco.localeCompare(b.endereco, 'pt-BR', { numeric: true });
+          if (cmpEnd !== 0) return cmpEnd * mult;
+          return a.produto.localeCompare(b.produto, 'pt-BR', { numeric: true });
+        });
+      }
+
+      window.rbAplicarFiltros = function() {
+        const busca = (document.getElementById('rb-flt-busca')?.value || '').trim().toUpperCase();
+        if (state.busca !== busca) state.selecionadosKeys.clear();
+        state.busca = busca;
+
+        const filtrados = state.itensBase.filter(it => {
+          if (state.nivel !== 'AMBOS' && it.nivelReserva !== state.nivel) return false;
+          if (state.setor !== 'TODOS' && it.setor !== state.setor) return false;
+          if (state.estacoesSelecionadas.size > 0 && !state.estacoesSelecionadas.has(it.estacao)) return false;
+          if (busca) {
+            const match = it.produto.toUpperCase().includes(busca) ||
+                          it.descricao.toUpperCase().includes(busca) ||
+                          it.endereco.toUpperCase().includes(busca) ||
+                          it.estacao.toUpperCase().includes(busca) ||
+                          it.romaneioOrigem.toUpperCase().includes(busca) ||
+                          it.codigoLocalizador.toUpperCase().includes(busca) ||
+                          it.origem.includes(busca) || it.pickingEnd.includes(busca);
+            if (!match) return false;
+          }
+          return true;
+        });
+
+        const rota = ordenarEmSequenciaFisica(filtrados);
+        if (state.origemCard === 'outros') {
+          // O primeiro endereço na rota define a ordem do produto; dentro dele, mantém a rota.
+          const porProduto = new Map();
+          for (const item of rota) {
+            if (!porProduto.has(item.produto)) porProduto.set(item.produto, []);
+            porProduto.get(item.produto).push(item);
+          }
+          state.itensFiltrados = Array.from(porProduto.values()).flat();
+        } else {
+          state.itensFiltrados = rota;
+        }
+        state.paginaAtual = 1;
+
+        // Por padrão, seleciona todos os filtrados na abertura
+        if (state.selecionadosKeys.size === 0 && state.itensFiltrados.length > 0) {
+          state.itensFiltrados.forEach(i => state.selecionadosKeys.add(i.key));
+        }
+
+        atualizarKPIsERender();
+      };
+
+      function atualizarKPIsERender() {
+        const selItems = state.itensFiltrados.filter(i => state.selecionadosKeys.has(i.key));
+        const baseKpi = selItems;
+        state.resumoProdutos = new Map();
+        for (const it of selItems) {
+          if (!state.resumoProdutos.has(it.produto)) state.resumoProdutos.set(it.produto, {qtd:0, end:new Set()});
+          const produto = state.resumoProdutos.get(it.produto);
+          produto.end.add(it.endereco);
+        }
+        const resumo = distribuirQuantidades(selItems);
+        for (const it of selItems) state.resumoProdutos.get(it.produto).qtd += it.qtdBuscar;
+
+        const prodsDistintos = new Set(baseKpi.map(i => i.produto));
+        const enderecosDistintos = new Set(baseKpi.map(i => i.endereco));
+        const totalUn = resumo.pendente;
+        document.getElementById('rb-resumo-separacao').textContent =
+          'Separar: ' + resumo.separar.toLocaleString('pt-BR') + ' un. ' +
+          (resumo.falta > 0 ? ' | Sem cobertura na seleção: ' + resumo.falta.toLocaleString('pt-BR') + ' un.' : '');
+
+        document.getElementById('rb-kpi-prods').textContent = prodsDistintos.size.toLocaleString('pt-BR');
+        document.getElementById('rb-kpi-unidades').textContent = totalUn.toLocaleString('pt-BR');
+        document.getElementById('rb-kpi-enderecos').textContent = enderecosDistintos.size.toLocaleString('pt-BR');
+        document.getElementById('rb-selecionados-count').textContent = selItems.length.toLocaleString('pt-BR');
+
+        // Verifica duplicados em romaneios abertos
+        const emAberto = obterProdutosEmRomaneiosAbertos();
+        const dupCount = baseKpi.filter(i => i.qtdBuscar > 0 && emAberto.has(`${i.produto}__${i.endereco}`)).length;
+        const alertaDup = document.getElementById('rb-alerta-duplicados');
+        if (dupCount > 0) {
+          document.getElementById('rb-alerta-duplicados-txt').textContent = `${dupCount} item(ns) já constam em romaneio(s) aberto(s)!`;
+          alertaDup.classList.remove('hidden');
+        } else {
+          alertaDup.classList.add('hidden');
+        }
+
+        renderTabelaPaginada(emAberto);
+      }
+
+      function desenharProdutosReserva(slice, emAberto) {
+        const blocos = [];
+        for (const it of slice) {
+          let bloco = blocos[blocos.length - 1];
+          if (!bloco || bloco.produto !== it.produto) {
+            bloco = { produto: it.produto, primeiro: it, enderecos: [] };
+            blocos.push(bloco);
+          }
+          let end = bloco.enderecos[bloco.enderecos.length - 1];
+          if (!end || end.endereco !== it.endereco) {
+            end = { endereco: it.endereco, itens: [] };
+            bloco.enderecos.push(end);
+          }
+          end.itens.push(it);
+        }
+        return blocos.map(b => {
+          const it = b.primeiro;
+          const resumo = state.resumoProdutos.get(it.produto) || {qtd:0, end:new Set()};
+          const title = `<tr><td colspan="9" class="pt-3 px-1 pb-0 bg-white">
+            <div class="bg-blue-950 text-white px-3 py-2 flex flex-wrap items-center justify-between gap-2 rounded-t-md">
+              <div class="flex items-center gap-3"><strong class="text-base">${rbEsc(it.produto)}</strong>
+                <span class="text-sm font-semibold">${rbEsc(it.descricao)}</span></div>
+              <span class="text-xs">${rbEsc(it.setor)} · Picking: ${rbEsc(it.pickingEnd)}</span>
+              <strong class="text-sm">Separar: ${resumo.qtd.toLocaleString('pt-BR')} un.</strong>
+            </div>
+          </td></tr>`;
+          const lines = b.enderecos.map(e => {
+            const a = e.itens[0];
+            const checked = e.itens.every(t => state.selecionadosKeys.has(t.key));
+            const qtd = e.itens.reduce((n,t) => n + t.qtdBuscar,0);
+            const ids = e.itens.map(t=>t.key).join(',');
+            const dup = emAberto.has(a.produto + '__' + a.endereco);
+            const r = e.itens.map(t => `<div class="whitespace-nowrap">${rbEsc(t.romaneioOrigem)}${t.qtdBuscar ? ' · '+t.qtdBuscar+' un.' : ''}</div>`).join('');
+            const o = e.itens.map(t => `<div class="whitespace-nowrap">${rbEsc(t.origem)}</div>`).join('');
+            return `<tr class="${qtd ? 'bg-blue-50' : 'bg-white'} hover:bg-slate-100">
+              <td class="px-3 py-2 text-center"><input type="checkbox" class="w-4 h-4 cursor-pointer" aria-label="Selecionar ${rbEsc(a.endereco)}" ${checked ? 'checked' : ''} onchange="rbToggleEndereco('${ids}',this.checked)"></td>
+              <td class="px-3 py-2 font-mono font-bold text-blue-950 text-sm whitespace-nowrap">${rbEsc(e.endereco)}</td>
+              <td class="px-3 py-2 font-mono">${rbEsc(a.codigoLocalizador)}</td>
+              <td class="px-3 py-2">${a.nivelReserva}</td>
+              <td class="px-3 py-2 font-semibold">${r}</td>
+              <td class="px-3 py-2 font-mono text-slate-600">${o}</td>
+              <td class="px-3 py-2 font-semibold">${a.saldo.toLocaleString('pt-BR')}</td>
+              <td class="px-3 py-2 text-blue-950 font-bold text-sm">${qtd || '—'}</td>
+              <td class="px-3 py-2 whitespace-nowrap">${dup ? 'Em aberto' : !checked ? 'Desmarcado' : qtd ? 'Retirar' : 'Alternativa'}</td>
+            </tr>`;
+          }).join('');
+          return title+lines;
+        }).join('');
+      }
+
+      window.rbToggleEndereco = function(ids, checked) {
+        for (const key of ids.split(',')) {
+          if (checked) state.selecionadosKeys.add(key);
+          else state.selecionadosKeys.delete(key);
+        }
+        atualizarKPIsERender();
+      };
+
+      function renderTabelaPaginada(emAberto) {
+        const tbody = document.getElementById('rb-tbody');
+        const head = document.getElementById('rb-head');
+        if (!state.headOriginal) state.headOriginal = head.innerHTML;
+        head.innerHTML = state.origemCard === 'outros'
+          ? '<tr>' + ['Sel.', 'Alternativo', 'Localizador', 'Nível', 'Romaneio', 'Origem (consulta)', 'Saldo', 'Separar', 'Status'].map(t => '<th class="px-3 py-2 whitespace-nowrap">' + t + '</th>').join('') + '</tr>'
+          : state.headOriginal;
+        const total = state.itensFiltrados.length;
+        const totalPaginas = Math.max(1, Math.ceil(total / PAGE_SIZE));
+        if (state.paginaAtual > totalPaginas) state.paginaAtual = totalPaginas;
+        if (state.paginaAtual < 1) state.paginaAtual = 1;
+
+        const start = (state.paginaAtual - 1) * PAGE_SIZE;
+        const slice = state.itensFiltrados.slice(start, start + PAGE_SIZE);
+
+        document.getElementById('rb-paginacao-info').textContent =
+          `Página ${state.paginaAtual} de ${totalPaginas} (${total.toLocaleString('pt-BR')} itens)`;
+
+        if (slice.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="14" class="p-8 text-center text-slate-400 italic">Nenhum produto pendente encontrado para os filtros selecionados.</td></tr>';
+          return;
+        }
+
+        if (state.origemCard === 'outros') {
+          tbody.innerHTML = desenharProdutosReserva(slice, emAberto);
+          return;
+        }
+        tbody.innerHTML = slice.map((it, idx) => {
+          const seq = start + idx + 1;
+          const checked = state.selecionadosKeys.has(it.key) ? 'checked' : '';
+          const isDup = emAberto.has(`${it.produto}__${it.endereco}`);
+          const nivelBadge = it.nivelReserva === 'ALTO'
+            ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-800">ALTO</span>'
+            : '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-100 text-blue-800">BAIXO</span>';
+          const statusBadge = isDup
+            ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300" title="Já consta em romaneio aberto"><i class="fas fa-exclamation-circle mr-0.5"></i> Em aberto</span>'
+            : '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">Novo</span>';
+          const porProduto = state.origemCard === 'outros';
+          const inicio = !porProduto || idx === 0 || slice[idx-1].produto !== it.produto;
+          const mesmoEnd = !inicio && slice[idx-1].endereco === it.endereco;
+          const splitInfo = it.splitCount > 1 && inicio ? `<div class="text-[10px] font-bold text-indigo-700">${it.splitCount} opções</div>` : '';
+          const saldo = it.saldo == null ? 'N/D' : it.saldo.toLocaleString('pt-BR');
+
+          return `<tr class="hover:bg-blue-50/60 ${isDup ? 'bg-amber-50/30' : ''} ${porProduto && inicio ? 'border-t-2 border-blue-400 bg-blue-50/70' : ''}">
+            <td class="p-2 text-center"><input type="checkbox" ${checked} onchange="rbToggleItem('${it.key}', this.checked)" class="w-4 h-4 rounded text-blue-700 cursor-pointer"></td>
+            <td class="p-2 text-center font-mono font-bold text-slate-500">${seq}</td>
+            <td class="p-2 font-mono font-bold whitespace-nowrap">${rbEsc(it.romaneioOrigem)}</td>
+            <td class="p-2 font-mono font-bold whitespace-nowrap">${rbEsc(it.codigoLocalizador)}</td>
+            <td class="p-2 font-bold text-blue-950">${inicio ? rbEsc(it.produto) : ''}</td>
+            <td class="p-2 text-slate-700 min-w-[145px] max-w-[220px]">
+              ${inicio ? `<div class="font-semibold">${rbEsc(it.descricao)}</div>` : ''}
+              <div class="text-[10px] text-slate-500">Origem: ${rbEsc(it.origem)}</div>
+            </td>
+            <td class="p-2 font-mono font-black text-blue-950 whitespace-nowrap">${rbEsc(it.endereco)}${splitInfo}</td>
+            <td class="p-2 text-center">${nivelBadge}</td>
+            <td class="p-2 text-slate-700 font-semibold whitespace-nowrap">${rbEsc(it.setor)}</td>
+            <td class="p-2 font-mono text-indigo-800 font-bold whitespace-nowrap">${rbEsc(it.estacao)}
+              <div class="text-[10px] text-slate-500">${rbEsc(it.pickingEnd)}</div>
+            </td>
+            <td class="p-2 text-right font-semibold">${mesmoEnd ? '—' : saldo}</td>
+            <td class="p-2 text-right font-semibold text-slate-600">${it.pendenteExibido ? it.qtdPendente.toLocaleString('pt-BR') : '–'}</td>
+            <td class="p-2 text-right font-black text-blue-700">${it.qtdBuscar > 0 ? it.qtdBuscar.toLocaleString('pt-BR') : '—'}</td>
+            <td class="p-2 text-center">${statusBadge}</td>
+          </tr>`;
+        }).join('');
+      }
+
+      window.abrirModalRomaneioBusca = function(origemCard) {
+        state.origemCard = origemCard;
+        state.nivel = 'AMBOS';
+        state.setor = 'TODOS';
+        state.estacoesSelecionadas.clear();
+        state.selecionadosKeys.clear();
+        document.getElementById('rb-flt-busca').value = '';
+
+        const badge = document.getElementById('rb-badge-origem');
+        if (origemCard === 'outros') {
+          badge.textContent = 'COM OUTROS ENDEREÇOS';
+          badge.className = 'text-[10px] font-black uppercase px-2 py-0.5 rounded bg-blue-500 text-white';
+        } else {
+          badge.textContent = 'SOMENTE NA ORIGEM';
+          badge.className = 'text-[10px] font-black uppercase px-2 py-0.5 rounded bg-red-600 text-white';
+        }
+
+        if (!prepararBase(origemCard)) return;
+        document.getElementById('rb-aviso-opcoes').classList.toggle('hidden', origemCard !== 'outros');
+        rbAtualizarBadgeAbertos();
+        rbSetNivel('AMBOS', true);
+        popularFiltrosSetorEEstacao();
+        rbAplicarFiltros();
+
+        const modal = document.getElementById('modal-romaneio-busca');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      };
+
+      window.fecharModalRomaneioBusca = function() {
+        const modal = document.getElementById('modal-romaneio-busca');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+
+      window.rbSetNivel = function(nivel, silent = false) {
+        state.nivel = nivel;
+        document.querySelectorAll('.rb-nivel-btn').forEach(btn => {
+          if (btn.getAttribute('data-rb-nivel') === nivel) {
+            btn.className = 'rb-nivel-btn text-xs font-bold py-1.5 rounded bg-blue-900 text-white transition';
+          } else {
+            btn.className = 'rb-nivel-btn text-xs font-bold py-1.5 rounded text-slate-600 hover:bg-slate-100 transition';
+          }
+        });
+        if (!silent) {
+          state.selecionadosKeys.clear();
+          rbAplicarFiltros();
+        }
+      };
+
+      window.rbOnChangeSetor = function() {
+        state.setor = document.getElementById('rb-flt-setor').value;
+        state.estacoesSelecionadas.clear();
+        state.selecionadosKeys.clear();
+        renderEstacoes();
+        rbAplicarFiltros();
+      };
+
+      window.rbToggleEstacao = function(est) {
+        if (state.estacoesSelecionadas.size === 0) {
+          state.estacoesSelecionadas.add(est);
+        } else if (state.estacoesSelecionadas.has(est)) {
+          state.estacoesSelecionadas.delete(est);
+        } else {
+          state.estacoesSelecionadas.add(est);
+        }
+        state.selecionadosKeys.clear();
+        renderEstacoes();
+        rbAplicarFiltros();
+      };
+
+      window.rbSelecionarTodasEstacoes = function(todas) {
+        state.estacoesSelecionadas.clear();
+        if (!todas) {
+          // Marca nenhuma para limpar visualmente? Mantém vazio = todas no filtro
+        }
+        state.selecionadosKeys.clear();
+        renderEstacoes();
+        rbAplicarFiltros();
+      };
+
+      window.rbToggleItem = function(key, checked) {
+        if (checked) state.selecionadosKeys.add(key);
+        else state.selecionadosKeys.delete(key);
+        atualizarKPIsERender();
+      };
+
+      window.rbSelecionarTodosVisiveis = function(marcar) {
+        if (marcar) {
+          state.itensFiltrados.forEach(i => state.selecionadosKeys.add(i.key));
+        } else {
+          state.selecionadosKeys.clear();
+        }
+        atualizarKPIsERender();
+      };
+
+      window.rbMudarPagina = function(delta) {
+        state.paginaAtual += delta;
+        renderTabelaPaginada(obterProdutosEmRomaneiosAbertos());
+      };
+
+      // Atualiza pendências antes da emissão
+      window.rbAtualizarPendenciasAntesEmissao = function() {
+        const antes = state.itensBase.length;
+        if (!prepararBase(state.origemCard)) return;
+        state.selecionadosKeys.clear();
+        const depois = state.itensBase.length;
+        const diff = antes - depois;
+        rbAplicarFiltros();
+        const dataCtx = window.__wmsGetData ? window.__wmsGetData() : null;
+        const msg = diff > 0
+          ? `Base conferida: ${diff} item(ns) já atendido(s) foram removidos da seleção.`
+          : 'Base conferida: todas as pendências continuam atualizadas.';
+        if (dataCtx && dataCtx.showGlobalAlert) dataCtx.showGlobalAlert(msg, 'sucesso');
+      };
+
+      // =========================================================================
+      // CONFIGURAÇÃO DE ORDEM DAS RUAS E SENTIDO DE PERCURSO
+      // =========================================================================
+      window.rbAbrirModalRotas = function() {
+        const ruas = Array.from(new Set(state.itensBase.map(i => i.rua))).sort((a, b) => {
+          const ordA = state.rotasConfig[a]?.ordem ?? 99999;
+          const ordB = state.rotasConfig[b]?.ordem ?? 99999;
+          if (ordA !== ordB) return ordA - ordB;
+          return a.localeCompare(b, 'pt-BR', { numeric: true });
+        });
+        const lista = document.getElementById('rb-rotas-lista');
+        lista.innerHTML = ruas.map((r, idx) => {
+          const cfg = state.rotasConfig[r] || { ordem: idx + 1, sentido: 'ASC' };
+          return `<div class="flex items-center justify-between gap-3 bg-slate-50 border rounded-lg px-3 py-2" data-rua="${r}">
+            <span class="font-mono font-black text-blue-950 text-sm w-24">${r}</span>
+            <div class="flex items-center gap-2 text-xs">
+              <label class="font-bold text-slate-600">Ordem:</label>
+              <input type="number" class="rb-rota-ordem w-16 border rounded px-2 py-1 text-center font-bold bg-white" value="${cfg.ordem ?? (idx + 1)}" min="1">
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <label class="font-bold text-slate-600">Sentido:</label>
+              <select class="rb-rota-sentido border rounded px-2 py-1 font-bold bg-white">
+                <option value="ASC" ${cfg.sentido === 'ASC' ? 'selected' : ''}>Crescente (→)</option>
+                <option value="DESC" ${cfg.sentido === 'DESC' ? 'selected' : ''}>Decrescente (←)</option>
+              </select>
+            </div>
+          </div>`;
+        }).join('');
+        const m = document.getElementById('modal-rb-rotas');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      };
+
+      window.rbFecharModalRotas = function() {
+        const m = document.getElementById('modal-rb-rotas');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      };
+
+      window.rbSalvarRotas = function() {
+        document.querySelectorAll('#rb-rotas-lista [data-rua]').forEach(row => {
+          const rua = row.getAttribute('data-rua');
+          const ordem = parseInt(row.querySelector('.rb-rota-ordem').value, 10) || 999;
+          const sentido = row.querySelector('.rb-rota-sentido').value || 'ASC';
+          state.rotasConfig[rua] = { ordem, sentido };
+        });
+        saveRotas();
+        rbFecharModalRotas();
+        rbAplicarFiltros();
+      };
+
+      window.rbResetarRotas = function() {
+        state.rotasConfig = {};
+        saveRotas();
+        rbFecharModalRotas();
+        rbAplicarFiltros();
+      };
+
+      // =========================================================================
+      // GERAÇÃO DE CÓDIGO DE BARRAS E PDF EM SEQUÊNCIA DE BUSCA
+      // =========================================================================
+      function obterCodigoLocalizador(produto, endereco, estoquePorEndereco) {
+        if (!estoquePorEndereco) return 'N/D';
+        const prodClean = String(produto || '').trim();
+        const endClean = String(endereco || '').trim().toUpperCase();
+        // IMPORTANTE: prepararEstoqueEtiquetas usa hífen (`${codigo}-${endereco}`)!
+        const chaves = [
+          `${prodClean}-${endClean}`,
+          `${prodClean}-${endereco}`,
+          `${prodClean}_${endClean}`,
+          `${prodClean}__${endClean}`,
+          `${prodClean}_${endereco}`
+        ];
+        for (const key of chaves) {
+          const lotes = estoquePorEndereco[key];
+          if (Array.isArray(lotes) && lotes.length > 0) {
+            const comSaldo = lotes.find(l => (Number(l.saldoAtual) || 0) > 0 && l.codigoLocalizador && String(l.codigoLocalizador).trim() !== '' && String(l.codigoLocalizador).trim() !== 'N/D');
+            if (comSaldo) return String(comSaldo.codigoLocalizador).trim();
+            const qualquer = lotes.find(l => l.codigoLocalizador && String(l.codigoLocalizador).trim() !== '' && String(l.codigoLocalizador).trim() !== 'N/D');
+            if (qualquer) return String(qualquer.codigoLocalizador).trim();
+          }
+        }
+        return 'N/D';
+      }
+
+      function agruparPorParadas(itens) {
+        const map = new Map();
+        itens.forEach(it => {
+          const chave = state.origemCard === 'outros' ? JSON.stringify([it.produto, it.endereco]) : it.endereco;
+          if (!map.has(chave)) map.set(chave, []);
+          map.get(chave).push(it);
+        });
+        return Array.from(map.values()).map(prods => {
+          const endereco = prods[0].endereco;
+          const codLoc = (prods.find(p => p.codigoLocalizador && p.codigoLocalizador !== 'N/D') || {}).codigoLocalizador || 'N/D';
+          return { endereco, codigoLocalizador: codLoc, rua: prods[0].rua, itens: prods };
+        });
+      }
+
+      function dividirEmLotes(paradas, modo) {
+        if (modo === 'POR_RUA') {
+          const byRua = new Map();
+          paradas.forEach(p => {
+            if (!byRua.has(p.rua)) byRua.set(p.rua, []);
+            byRua.get(p.rua).push(p);
+          });
+          return Array.from(byRua.values());
+        }
+        const sizes = { FAIXA_15: 15, FAIXA_30: 30, FAIXA_50: 50 };
+        const sz = sizes[modo];
+        if (!sz) return [paradas];
+        const lotes = [];
+        for (let i = 0; i < paradas.length; i += sz) {
+          lotes.push(paradas.slice(i, i + sz));
+        }
+        return lotes;
+      }
+
+      // A4 econômico: uma linha por item, com os dois códigos da própria linha.
+      function renderizarPDFRomaneio(romaneioObj) {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+        const m = 9, right = 201, bottom = 282, rowMin = 13.2;
+        const porProduto = romaneioObj.origemCard === 'outros';
+        const headers = ['Romaneio original', 'Localizador', 'Produto / Descrição', 'Reserva / Picking', 'Saldo', 'Separar', 'Encontr.', 'N. loc.'];
+        const widths = [37, 34, 40, 32, 13, 13, 14, 9];
+        const x = [m];
+        widths.forEach(w => x.push(x[x.length - 1] + w));
+        const center = i => x[i] + widths[i] / 2;
+        const font = (size, bold = false) => {
+          doc.setFont('helvetica', bold ? 'bold' : 'normal');
+          doc.setFontSize(size);
+        };
+        const clean = v => String(v ?? '').replace(/\s+/g, ' ').trim();
+        const fit = (v, width) => {
+          const t = clean(v);
+          if (doc.getTextWidth(t) <= width) return t;
+          let end = t.length;
+          while (end > 0 && doc.getTextWidth(t.slice(0, end) + '...') > width) end--;
+          return t.slice(0, end) + '...';
+        };
+        const text = (s, xx, yy, align = 'left') => doc.text(s, xx, yy, {align});
+        const top = () => {
+          doc.setTextColor(15, 35, 58);
+          font(11, true);
+          text(romaneioObj.relatorio ? 'PLANILHA DE SEPARAÇÃO' : 'ROMANEIO DE BUSCA NA RESERVA', m, 12);
+          font(8.5, true);
+          text(fit(romaneioObj.origemCardLabel + '  |  ' + romaneioObj.nivel, 67), 144, 12, 'right');
+          font(8);
+          text(romaneioObj.dataHora, right, 12, 'right');
+          font(8.2);
+          text(fit('Setor: ' + romaneioObj.setor, 48), m, 16.6);
+          const est = 'Estação: ' + romaneioObj.estacao;
+          text(doc.getTextWidth(est) <= 86 ? est : 'Estações: ' + romaneioObj.estacao.split(',').length + ' selecionadas', 59, 16.6);
+          text(fit('Colab.: ' + (romaneioObj.colaborador || '____________________'), 54), 147, 16.6);
+          if (porProduto) {
+            doc.setDrawColor(125,145,162);
+            doc.line(m, 19, right, 19);
+            return 22;
+          }
+          doc.setFillColor(232, 237, 242);
+          doc.rect(m, 19, right - m, 6, 'F');
+          doc.setTextColor(0);
+          font(7.4, true);
+          headers.forEach((label, i) => text(label, center(i), 23, 'center'));
+          doc.setDrawColor(110);
+          doc.setLineWidth(0.18);
+          doc.line(m, 25, right, 25);
+          return 25;
+        };
+
+        // Barras vetoriais em tamanho físico fixo, com margens brancas de 10 módulos.
+        function prepararCodigo(raw, col) {
+          const value = String(raw ?? '').trim();
+          let bits = '';
+          if (value && value !== '-' && value !== 'N/D' && value !== 'DIVERGENTE') {
+            try {
+              const target = {};
+              window.JsBarcode(target, value, { format: 'CODE128', displayValue: false });
+              bits = target.encodings.map(e => e.data).join('');
+            } catch (e) { /* Código inválido: manter o valor para conferência manual. */ }
+          }
+          const space = widths[col] - 1.2;
+          const wide = bits && (bits.length + 20) * 0.29 > space;
+          font(8, true);
+          const lines = doc.splitTextToSize(clean(value) || 'N/D', space - 1);
+          return { bits, wide, lines, col };
+        }
+        function drawCode(code, xx, yy, width) {
+          const { bits, lines } = code;
+          const mid = xx + width / 2;
+          doc.setTextColor(0);
+          if (bits && (bits.length + 20) * 0.29 <= width) {
+            const step = Math.min(0.35, width / (bits.length + 20));
+            const start = mid - bits.length * step / 2;
+            doc.setFillColor(0);
+            for (const run of bits.matchAll(/1+/g)) {
+              doc.rect(start + run.index * step, yy + 0.9, run[0].length * step, 8, 'F');
+            }
+          } else {
+            font(7, true);
+            text(bits ? 'Conferir manualmente' : 'Sem código de barras', mid, yy + 5.8, 'center');
+          }
+          font(8, true);
+          lines.forEach((line, i) => text(line, mid, yy + 11.8 + i * 3.5, 'center'));
+        }
+
+        let y = top(), index = 0, seqReal = 0;
+        if (porProduto) {
+          const result = imprimirBlocos();
+          index = result;
+        } else {
+        const grupos = [];
+        for (const parada of romaneioObj.paradas) {
+          if (parada.itens.some(it => it.qtdBuscar > 0)) parada.seqReal = ++seqReal;
+          for (const it of parada.itens) {
+            let grupo = grupos[grupos.length - 1];
+            if (!porProduto || !grupo || grupo.produto !== it.produto) {
+              grupo = { produto: it.produto, descricao: it.descricao, linhas: [], total: 0 };
+              grupos.push(grupo);
+            }
+            grupo.total += it.qtdBuscar;
+            const codes = [prepararCodigo(it.romaneioOrigem, 0), prepararCodigo(it.codigoLocalizador, 1)];
+            font(9, true);
+            const address = doc.splitTextToSize(clean(parada.endereco) || '-', widths[3] - 2);
+            font(7.4);
+            const picking = doc.splitTextToSize('Pick.: ' + (it.pickingEnd || '-'), widths[3] - 2);
+            const qty = [it.saldo ?? 'N/D', it.qtdBuscar || 'Opção'].map((v, i) => {
+              font(8.5, i === 1);
+              return doc.splitTextToSize(String(v), widths[4 + i] - 1);
+            });
+            const height = Math.max(rowMin, 5.4 + address.length * 3.8 + picking.length * 3.2,
+              ...qty.map(q => 2 + q.length * 3.6), ...codes.map(c => rowMin + (c.lines.length - 1) * 3.5));
+            const extra = codes.filter(c => c.wide).reduce((h,c) => h + rowMin + (c.lines.length - 1) * 3.5,0);
+            grupo.linhas.push({ it, parada, codes, address, picking, qty, height, extra });
+          }
+        }
+        function nextPage() {
+          doc.addPage();
+          y = top();
+        }
+        for (const grupo of grupos) {
+          font(9.5, true);
+          const product = doc.splitTextToSize(clean(grupo.produto) || '-', widths[2] - 2.5);
+          font(8);
+          const desc = doc.splitTextToSize(clean(grupo.descricao) || '-', widths[2] - 2.5);
+          const subtotal = porProduto && grupo.linhas.length > 1;
+          const productH = 2.4 + (product.length + desc.length) * 3.55 + (subtotal ? 4.5 : 0);
+          const first = grupo.linhas[0];
+          first.height = Math.max(first.height, productH);
+          const fullH = grupo.linhas.reduce((acc, r) => acc + r.height + r.extra, 0);
+          if (fullH <= bottom - 25 && y + fullH > bottom) nextPage();
+          let anterior = null;
+          for (const row of grupo.linhas) {
+            const {it, parada, codes, address, picking, qty, extra} = row;
+            let height = row.height;
+            if (y + height + extra > bottom) {
+              doc.setDrawColor(60, 84, 110);
+              doc.line(m, y, right, y);
+              nextPage();
+              anterior = null;
+              height = Math.max(height, productH);
+            }
+            const inicio = !anterior;
+            const mesmoEnd = anterior && anterior.parada === parada &&
+              anterior.it.codigoLocalizador === it.codigoLocalizador && anterior.it.pickingEnd === it.pickingEnd &&
+              !anterior.extra && !extra;
+            doc.setTextColor(0);
+            if (inicio) {
+              if (porProduto) {
+                doc.setFillColor(239, 245, 251);
+                doc.rect(x[2], y, widths[2], height, 'F');
+              }
+              font(9.5, true);
+              product.forEach((s, i) => text(s, x[2] + 1.2, y + 4.1 + i * 3.55));
+              font(8);
+              desc.forEach((s, i) => text(s, x[2] + 1.2, y + 4.1 + (i + product.length) * 3.55));
+              if (subtotal) {
+                font(7.6, true);
+                text('Total a separar: ' + grupo.total.toLocaleString('pt-BR'), x[2] + 1.2,
+                  y + 5.1 + (product.length + desc.length) * 3.55);
+              }
+            } else {
+              doc.setFillColor(239, 245, 251);
+              doc.rect(x[2], y, widths[2], height, 'F');
+            }
+            if (!mesmoEnd) {
+              font(7.3, true);
+              const pos = x[3] + 1;
+              const label = parada.seqReal ? 'Parada ' + parada.seqReal : 'Alternativa';
+              text(label, pos, y + 3.5);
+              font(9, true);
+              address.forEach((s, i) => text(s, pos, y + 7.5 + i * 3.8));
+              font(7.4);
+              picking.forEach((s, i) => text(s, pos, y + 7.1 + address.length * 3.8 + i * 3.2));
+            }
+            for (const c of codes) {
+              if (!c.wide && !(mesmoEnd && c.col === 1)) drawCode(c, x[c.col] + 0.6, y, widths[c.col] - 1.2);
+            }
+            qty.forEach((lines, i) => {
+              if (mesmoEnd && i === 0) return;
+              font(8.5, i === 1);
+              lines.forEach((s, j) => text(s, center(4 + i), y + height / 2 + 1 - (lines.length - 1) * 1.8 + j * 3.6, 'center'));
+            });
+            doc.setDrawColor(100);
+            doc.setLineWidth(0.22);
+            if (it.qtdBuscar > 0) {
+              doc.line(x[6] + 1.2, y + height / 2 + 2, x[7] - 1.2, y + height / 2 + 2);
+              doc.rect(center(7) - 1.8, y + height / 2 - 1.8, 3.6, 3.6);
+            } else {
+              font(7);
+              text('Não retirar', center(6), y + height / 2 + 1, 'center');
+            }
+            doc.setLineWidth(0.1);
+            doc.setDrawColor(195);
+            x.slice(1, -1).forEach(xx => doc.line(xx, y, xx, y + height));
+            y += height;
+            for (const c of codes.filter(c => c.wide)) {
+              font(8, true);
+              text(headers[c.col] + ':', m + 1, y + 6.5);
+              drawCode(c, x[1], y, right - x[1]);
+              y += rowMin + (c.lines.length - 1) * 3.5;
+            }
+            doc.setLineWidth(0.15);
+            doc.setDrawColor(158);
+            // Divisões apenas nas colunas que mudam. O produto, o localizador e
+            // o endereço compartilhado ficam visualmente unidos em suas células.
+            if (!inicio) {
+              const corte = y - height - extra;
+              doc.line(m, corte, mesmoEnd ? x[1] : x[2], corte);
+              doc.line(mesmoEnd ? x[5] : x[3], corte, right, corte);
+            }
+            anterior = row;
+            index++;
+          }
+          doc.setLineWidth(0.35);
+          doc.setDrawColor(60, 84, 110);
+          doc.line(m, y, right, y);
+        }
+        }
+        // A origem pertence ao romaneio; as opções de retirada pertencem ao produto.
+        function imprimirBlocos() {
+          const grupos = new Map();
+          let count = 0;
+          for (const parada of romaneioObj.paradas) {
+            const primeiro = parada.itens[0];
+            if (!grupos.has(primeiro.produto)) grupos.set(primeiro.produto, {
+              item: primeiro, roms: new Map(), enderecos: [], total: 0
+            });
+            const g = grupos.get(primeiro.produto);
+            const qtd = parada.itens.reduce((n,it) => n + it.qtdBuscar,0);
+            g.total += qtd;
+            g.enderecos.push({it: primeiro, qtd});
+            for (const it of parada.itens) {
+              const key = JSON.stringify([it.romaneioOrigem, it.origem]);
+              if (!g.roms.has(key)) g.roms.set(key, {item:it, qtd:0, aloc:[]});
+              const rom = g.roms.get(key);
+              rom.qtd += it.qtdBuscar;
+              if (it.qtdBuscar > 0) rom.aloc.push(it.endereco + '  (' + it.qtdBuscar + ' un.)');
+            }
+          }
+          const num = v => v.toLocaleString('pt-BR');
+          const section = (labels, offsets) => {
+            doc.setFillColor(232,238,245);
+            doc.rect(m,y,right-m,5.2,'F');
+            doc.setTextColor(30,51,73);
+            font(7.6,true);
+            labels.forEach((label,i) => text(label, m+offsets[i], y+3.6));
+            y+=5.2;
+          };
+          function barcodeRow(value, col, width) {
+            const code = prepararCodigo(value,col);
+            font(8,true);
+            code.lines = doc.splitTextToSize(clean(value) || 'N/D',width-2);
+            return code;
+          }
+          const rules = () => {
+            doc.setDrawColor(175,187,200);
+            doc.setLineWidth(0.15);
+            doc.line(m,y,right,y);
+          };
+          for (const g of grupos.values()) {
+            const it = g.item;
+            font(11,true);
+            const prod = doc.splitTextToSize(clean(it.produto) + '  |  ' + clean(it.descricao), 142);
+            font(8.3);
+            const pick = doc.splitTextToSize('Picking de destino: ' + (it.pickingEnd || '-'), 142);
+            const headerH = 5.2 + prod.length * 4.6 + pick.length * 3.6;
+            const rows = [];
+            for (const rom of g.roms.values()) {
+              const code = barcodeRow(rom.item.romaneioOrigem,0,39);
+              font(9,true);
+              const origem = doc.splitTextToSize(clean(rom.item.origem) || 'N/D',40);
+              font(8.5);
+              const aloc = rom.aloc.length ? rom.aloc.flatMap(a => doc.splitTextToSize(a,79)) : ['Sem retirada nesta seleção'];
+              rows.push({tipo:'rom',code,origem,aloc,rom, h:Math.max(13.5 + (code.lines.length-1)*3.5, 3+aloc.length*3.7, 3+origem.length*3.8)});
+            }
+            for (const end of g.enderecos) {
+              const code = barcodeRow(end.it.codigoLocalizador,1,39);
+              font(10,true);
+              const addr = doc.splitTextToSize(clean(end.it.endereco),53);
+              rows.push({tipo:'end',code,addr,end,h:Math.max(13.5+(code.lines.length-1)*3.5,3+addr.length*4.2)});
+            }
+            const fullH = headerH + 10.4 + rows.reduce((sum,row)=>sum+row.h,0);
+            if (fullH <= bottom-22 && y+fullH > bottom) {doc.addPage(); y=top();}
+            let tipo = '', iniciada = false;
+            for (const row of rows) {
+              if (y + row.h + (tipo !== row.tipo ? 5.2 : 0) + (!tipo ? headerH : 0) > bottom) {
+                doc.addPage(); y=top(); tipo='';
+              }
+              if (!tipo) {
+                doc.setFillColor(20,48,80);
+                doc.rect(m,y,right-m,headerH,'F');
+                doc.setTextColor(255);
+                font(11,true);
+                prod.forEach((s,i)=>text(s,m+2.5,y+5.1+i*4.6));
+                font(8.3);
+                pick.forEach((s,i)=>text(s+(iniciada && i===0 ? '  |  Continuação' : ''),m+2.5,y+5.1+prod.length*4.6+i*3.6));
+                font(8.2,true);
+                text('TOTAL A SEPARAR',right-3,y+4.8,'right');
+                font(12,true);
+                text(num(g.total)+' un.',right-3,y+10,'right');
+                y+=headerH;
+                iniciada=true;
+              }
+              if (tipo !== row.tipo) {
+                tipo = row.tipo;
+                if (tipo==='rom') section(['Romaneio original','Origem (só consulta)','Qtd.','Retirar no endereço alternativo'],[2,44,91,110]);
+                else section(['Localizador','Endereço alternativo','Saldo','Separar','Encontrado','Não loc.'],[2,44,103,124,148,178]);
+              }
+              const mid = y + row.h/2;
+              if (tipo==='end' && row.end.qtd) {
+                doc.setFillColor(244,249,255);
+                doc.rect(m+42,y,right-m-42,row.h,'F');
+              }
+              drawCode(row.code,m+1,y,39);
+              doc.setTextColor(15,35,58);
+              if (tipo==='rom') {
+                font(9,true);
+                row.origem.forEach((s,i)=>text(s,m+44,mid+1.1+(i-(row.origem.length-1)/2)*3.8));
+                text(num(row.rom.qtd),m+95,mid+1.1,'center');
+                font(8.5);
+                row.aloc.forEach((s,i)=>text(s,m+110,mid+1+(i-(row.aloc.length-1)/2)*3.7));
+              } else {
+                font(10,true);
+                row.addr.forEach((s,i)=>text(s,m+44,mid+1.2+(i-(row.addr.length-1)/2)*4.2));
+                font(9);
+                text(num(row.end.it.saldo),m+108,mid+1.2,'center');
+                font(10,true);
+                if (row.end.qtd) {
+                  text(num(row.end.qtd),m+129,mid+1.2,'center');
+                  doc.setDrawColor(95,110,130);
+                  doc.line(m+148,mid+2,m+169,mid+2);
+                  doc.rect(m+181,mid-2,4,4);
+                } else {
+                  font(8);
+                  doc.setTextColor(70,83,103);
+                  text('Não retirar',m+129,mid+1,'center');
+                }
+                count++;
+              }
+              y+=row.h;
+              rules();
+            }
+            y+=4;
+          }
+          return count;
+        }
+        const pages = doc.getNumberOfPages();
+        const total = romaneioObj.paradas.reduce((sum, p) => sum + p.itens.reduce((a, i) => a + i.qtdBuscar, 0), 0);
+        for (let page = 1; page <= pages; page++) {
+          doc.setPage(page);
+          font(8);
+          doc.setTextColor(40);
+
+          const falta = romaneioObj.falta ? '  |  Sem cobertura: ' + romaneioObj.falta.toLocaleString('pt-BR') + ' un.' : '';
+          text(index + (porProduto ? ' alternativas  |  Separar: ' : ' linhas  |  Separar: ') +
+            total.toLocaleString('pt-BR') + ' un.' + falta + (porProduto ? '  |  Origem: somente consulta' : '  |  Opção = não retirar'), m, 287);
+          text('Página ' + page + ' de ' + pages, right, 287, 'right');
+        }
+        const id = (romaneioObj.barcodeRomaneio || 'SN').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 36);
+        doc.save((romaneioObj.relatorio ? 'Separacao_' : 'Romaneio_Busca_') + id +
+          (romaneioObj.numero.includes(' / ') ? '_multi' : '') + (romaneioObj.lote || '') + '.pdf');
+      }
+
+      function selecionarParaExportar() {
+        const itens = state.itensFiltrados.filter(it => state.selecionadosKeys.has(it.key));
+        if (!itens.length) {
+          alert('Marque pelo menos um endereço para continuar.');
+          return null;
+        }
+        return { itens, ...distribuirQuantidades(itens) };
+      }
+
+      window.rbExportarExcel = function() {
+        const selecao = selecionarParaExportar();
+        if (!selecao) return;
+        const { itens } = selecao;
+        const dados = itens.map((it, idx) => ({
+          'Romaneio original': it.romaneioOrigem, 'Código do localizador': it.codigoLocalizador,
+          'Produto': it.produto, 'Descrição': it.descricao,
+          'Endereço da reserva': it.endereco, 'Picking de destino': it.pickingEnd,
+          'Saldo no endereço': state.origemCard === 'outros' && idx > 0 &&
+            itens[idx - 1].produto === it.produto && itens[idx - 1].endereco === it.endereco
+            ? null : (it.saldo ?? 'N/D'),
+          'Qtd. a separar': it.qtdBuscar, 'Ação': it.qtdBuscar ? 'Separar' : 'Opção - não retirar',
+          'Qtd. pendente': it.pendenteExibido ? it.qtdPendente : null,
+          'Sem cobertura': it.pendenteExibido ? it.falta : null,
+          'Endereço de origem': it.origem, 'Opções na reserva': it.splitCount,
+          'Nível': it.nivelReserva, 'Setor': it.setor, 'Estação': it.estacao,
+          'Fabricante': it.marca, 'Sequência': idx + 1
+        }));
+        const xlsx = window.XLSX;
+        const ws = xlsx.utils.json_to_sheet(dados);
+        if (state.origemCard === 'outros') {
+          ws.E1.v = 'Endereço alternativo';
+          ws.L1.v = 'Origem (consulta)';
+        }
+        ws['!cols'] = [22,24,16,46,23,22,20,18,24,17,18,23,21,12,24,18,25,14].map(wch => ({wch}));
+        ws['!autofilter'] = { ref: ws['!ref'] };
+        const wb = xlsx.utils.book_new();
+        xlsx.utils.book_append_sheet(wb, ws, 'Separacao');
+        xlsx.writeFile(wb, 'Separacao_' + state.origemCard + '.xlsx');
+      };
+
+      function emitirOuExportar(relatorio) {
+        const selecao = selecionarParaExportar();
+        if (!selecao) return;
+        let selecionados = selecao.itens;
+        if (!relatorio) {
+          if (!selecao.separar) return alert('Nenhuma quantidade disponível nos endereços selecionados.');
+          if (selecao.falta && !confirm('Faltam ' + selecao.falta + ' unidades nos endereços selecionados. Emitir apenas o saldo disponível?')) return;
+          const emAberto = obterProdutosEmRomaneiosAbertos();
+          const dupItems = selecionados.filter(i => i.qtdBuscar > 0 && emAberto.has(i.produto + '__' + i.endereco));
+          if (dupItems.length && !confirm('ATENÇÃO: ' + dupItems.length + ' item(ns) já constam em romaneio(s) aberto(s). Deseja incluir mesmo assim?')) return;
+        }
+        const modoDiv = relatorio ? 'UNICO' : document.getElementById('rb-dividir-modo').value;
+        const colaborador = (document.getElementById('rb-colaborador').value || '').trim();
+        const paradas = agruparPorParadas(!relatorio && modoDiv !== 'UNICO' 
+          ? selecionados.filter(it => it.qtdBuscar > 0) : selecionados);
+        const lotes = dividirEmLotes(paradas, modoDiv).filter(lote =>
+          relatorio || lote.some(p => p.itens.some(it => it.qtdBuscar > 0)));
+        const dataHora = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const estacao = state.estacoesSelecionadas.size ? Array.from(state.estacoesSelecionadas).join(', ') : 'Todas';
+        const origemCardLabel = state.origemCard === 'outros' ? 'Com Outros Endereços' : 'Somente na Origem';
+        let emitidos = 0;
+        lotes.forEach((loteParadas, idx) => {
+          const ativos = loteParadas.map(p => ({...p, itens: p.itens.filter(it => it.qtdBuscar > 0)})).filter(p => p.itens.length);
+          const itensLote = ativos.flatMap(p => p.itens.map(it => ({
+            romaneioOrigem: it.romaneioOrigem, codigoLocalizador: it.codigoLocalizador,
+            produto: it.produto, descricao: it.descricao, endereco: it.endereco, origem: it.origem,
+            qtdPendente: it.qtdPendente, qtdBuscar: it.qtdBuscar,
+            qtdEncontrada: null, statusBusca: 'PENDENTE'
+          })));
+          const numeros = Array.from(new Set(loteParadas.flatMap(p => p.itens.map(it => it.romaneioOrigem)))).filter(v => v !== '-');
+          const romObj = {
+            numero: numeros.join(' / ') || 'S/N', barcodeRomaneio: numeros[0] || '',
+            dataHora, origemCard: state.origemCard, origemCardLabel, nivel: state.nivel,
+            setor: state.setor, estacao, colaborador, status: 'ABERTO',
+            paradas: loteParadas, itens: itensLote, relatorio, falta: lotes.length === 1 ? selecao.falta : 0,
+            lote: lotes.length > 1 ? '_' + (idx + 1) : ''
+          };
+          renderizarPDFRomaneio(romObj);
+          if (!relatorio && itensLote.length) {
+            state.romaneios.unshift({ ...romObj, paradas: ativos });
+            emitidos++;
+          }
+        });
+        if (relatorio) return;
+        saveRomaneios();
+        atualizarKPIsERender();
+        const dataCtx = window.__wmsGetData ? window.__wmsGetData() : null;
+        if (dataCtx && dataCtx.showGlobalAlert) {
+          dataCtx.showGlobalAlert(emitidos + ' romaneio(s) de busca emitido(s).', 'sucesso');
+        }
+      }
+      window.rbExportarPDF = () => emitirOuExportar(true);
+      window.rbEmitirRomaneiosPDF = () => emitirOuExportar(false);
+
+      // =========================================================================
+      // ACOMPANHAMENTO DO RESULTADO DA BUSCA
+      // =========================================================================
+      window.rbAbrirModalAcompanhamento = function() {
+        loadPersist();
+        const container = document.getElementById('rb-acomp-lista');
+        if (state.romaneios.length === 0) {
+          container.innerHTML = '<div class="text-center text-slate-400 py-8 italic">Nenhum romaneio de busca emitido ainda.</div>';
+        } else {
+          container.innerHTML = state.romaneios.map((r, rIdx) => {
+            const total = r.itens.length;
+            const atend = r.itens.filter(i => i.statusBusca === 'ATENDIDO').length;
+            const parc = r.itens.filter(i => i.statusBusca === 'PARCIAL').length;
+            const naoLoc = r.itens.filter(i => i.statusBusca === 'NAO_LOCALIZADO').length;
+            const stClass = r.status === 'FINALIZADO' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800';
+
+            return `<div class="border border-slate-200 rounded-lg overflow-hidden">
+              <div class="bg-slate-50 px-4 py-2.5 flex flex-wrap justify-between items-center gap-2 border-b">
+                <div>
+                  <span class="font-mono font-black text-blue-950">${r.numero}</span>
+                  <span class="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full ${stClass}">${r.status}</span>
+                  <span class="ml-2 text-xs text-slate-500">${r.dataHora} • ${r.origemCardLabel} • ${r.nivel} • ${r.setor}</span>
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                  <span class="text-emerald-700 font-bold">Total: ${atend}/${total}</span>
+                  <span class="text-amber-700 font-bold">Parc: ${parc}</span>
+                  <span class="text-red-700 font-bold">Não loc: ${naoLoc}</span>
+                  ${r.status === 'ABERTO' ? `<button type="button" onclick="rbFinalizarRomaneio(${rIdx})" class="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 rounded text-[11px] font-bold">Finalizar</button>` : ''}
+                </div>
+              </div>
+              <div class="max-h-48 overflow-y-auto">
+                <table class="w-full text-[11px] text-left">
+                  <thead class="bg-slate-100 text-slate-600 uppercase">
+                    <tr><th class="p-2">Endereço</th><th class="p-2">Produto</th><th class="p-2 text-right">Buscar</th><th class="p-2 text-center">Resultado</th></tr>
+                  </thead>
+                  <tbody class="divide-y">
+                    ${r.itens.map((it, iIdx) => `<tr>
+                      <td class="p-2 font-mono font-bold">${it.endereco}</td>
+                      <td class="p-2">${it.produto} - ${String(it.descricao || '').substring(0, 40)}</td>
+                      <td class="p-2 text-right font-bold">${it.qtdBuscar}</td>
+                      <td class="p-2 text-center">
+                        <select onchange="rbAtualizarStatusItem(${rIdx}, ${iIdx}, this.value)" class="border rounded px-1.5 py-0.5 text-[11px] font-bold bg-white">
+                          <option value="PENDENTE" ${it.statusBusca === 'PENDENTE' ? 'selected' : ''}>Pendente</option>
+                          <option value="ATENDIDO" ${it.statusBusca === 'ATENDIDO' ? 'selected' : ''}>Atendido Total</option>
+                          <option value="PARCIAL" ${it.statusBusca === 'PARCIAL' ? 'selected' : ''}>Parcial</option>
+                          <option value="NAO_LOCALIZADO" ${it.statusBusca === 'NAO_LOCALIZADO' ? 'selected' : ''}>Não Localizado</option>
+                        </select>
+                      </td>
+                    </tr>`).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>`;
+          }).join('');
+        }
+        const m = document.getElementById('modal-rb-acompanhamento');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      };
+
+      window.rbFecharModalAcompanhamento = function() {
+        const m = document.getElementById('modal-rb-acompanhamento');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      };
+
+      window.rbAtualizarStatusItem = function(rIdx, iIdx, novoStatus) {
+        if (!state.romaneios[rIdx] || !state.romaneios[rIdx].itens[iIdx]) return;
+        state.romaneios[rIdx].itens[iIdx].statusBusca = novoStatus;
+        saveRomaneios();
+      };
+
+      window.rbFinalizarRomaneio = function(rIdx) {
+        const r = state.romaneios[rIdx];
+        if (!r) return;
+        r.status = 'FINALIZADO';
+        saveRomaneios();
+        const atend = r.itens.filter(i => i.statusBusca === 'ATENDIDO').length;
+        const revisita = r.itens.filter(i => i.statusBusca === 'PARCIAL' || i.statusBusca === 'NAO_LOCALIZADO' || i.statusBusca === 'PENDENTE').length;
+        alert(`Romaneio ${r.numero} finalizado!\n• Encontrados (total): ${atend}\n• Precisam de revisita: ${revisita}`);
+        window.rbAbrirModalAcompanhamento();
+      };
+
+      loadPersist();
+      rbAtualizarBadgeAbertos();
+    })();
+  </script>
 </body>
 </html>
